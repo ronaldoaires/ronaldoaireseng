@@ -130,6 +130,8 @@ class ProductForm
                         ->defaultItems(0),
                 ]),
 
+            SalesPageSection::make(),
+
             Section::make('O que você recebe')
                 ->description('Lista com marcadores logo abaixo do título.')
                 ->components([

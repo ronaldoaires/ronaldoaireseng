@@ -32,6 +32,7 @@ class Product extends Model
         'preview_pdf_path',
         'preview_images',
         'sales_reasons',
+        'sales_page',
         'price',
         'compare_at_price',
         'highlights',
@@ -54,6 +55,7 @@ class Product extends Model
         'highlights' => 'array',
         'preview_images' => 'array',
         'sales_reasons' => 'array',
+        'sales_page' => 'array',
         'specs' => 'array',
         'faq' => 'array',
         'has_reader' => 'boolean',
@@ -93,6 +95,18 @@ class Product extends Model
     protected function coverThumbUrl(): Attribute
     {
         return Attribute::make(get: fn () => $this->publicThumbUrl($this->cover_path));
+    }
+
+    /**
+     * Long benefit-led sales page edited in the admin, or null when it is off.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function salesPage(): ?array
+    {
+        $page = $this->sales_page;
+
+        return ($page['enabled'] ?? false) && filled($page['headline'] ?? null) ? $page : null;
     }
 
     protected function previewPdfUrl(): Attribute

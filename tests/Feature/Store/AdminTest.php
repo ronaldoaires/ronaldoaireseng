@@ -53,6 +53,32 @@ it('creates a product with an automatic slug', function () {
     expect(Product::sole()->slug)->toBe('concreto-armado-na-pratica');
 });
 
+it('edits the long sales page from the product form', function () {
+    $product = makeProduct();
+
+    Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+        ->fillForm([
+            'sales_page.enabled' => true,
+            'sales_page.headline' => 'Entenda cada ferro da sua obra',
+            'sales_page.stats' => [['value' => '167', 'label' => 'páginas ilustradas']],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($product->refresh()->salesPage())
+        ->headline->toBe('Entenda cada ferro da sua obra')
+        ->and($product->sales_page['stats'])->toBe([['value' => '167', 'label' => 'páginas ilustradas']]);
+});
+
+it('requires a headline when the long sales page is enabled', function () {
+    $product = makeProduct();
+
+    Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+        ->fillForm(['sales_page.enabled' => true, 'sales_page.headline' => ''])
+        ->call('save')
+        ->assertHasFormErrors(['sales_page.headline' => 'required']);
+});
+
 it('grants a product to a user from the sales page', function () {
     $buyer = makeBuyer();
     $product = makeProduct();

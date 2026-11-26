@@ -39,7 +39,9 @@ it('registers the published ebook with real private delivery and public sample o
         ->assertDontSee('Página 1 de 15')
         ->assertSee('data-carousel-finite', false)
         ->assertSee('data-modal-open=', false)
-        ->assertSee('Por que adquirir')
+        ->assertSee('Entenda o porquê de cada ferro, viga e pilar da sua obra')
+        ->assertSee('Os 42 erros que mais estragam estruturas')
+        ->assertSee('/media/products/sales/ch09-viga.webp', false)
         ->assertSee('Possuirei acesso vitalício?');
 });
 

@@ -41,6 +41,41 @@ it('renders the sales page with price, structured data and buy button', function
         ->assertSee(route('checkout.show', ['product' => 'concreto-armado']), false);
 });
 
+it('uses the long sales page edited in the admin only when it is enabled', function () {
+    $page = [
+        'enabled' => true,
+        'headline' => 'Entenda cada ferro da sua obra',
+        'stats' => [['value' => '167', 'label' => 'páginas ilustradas']],
+        'errors_heading' => 'Os 42 erros que mais estragam estruturas',
+        'errors' => [['number' => '4', 'title' => 'Sapata direto na terra', 'problem' => 'O ferro encosta no solo.', 'fix' => 'Lastro de concreto magro.']],
+        'guarantee' => 'Peça o reembolso em até 7 dias.',
+    ];
+    $product = makeProduct(['slug' => 'concreto-armado-sem-misterio', 'sales_page' => $page]);
+
+    $this->get($product->url)
+        ->assertOk()
+        ->assertSee('Entenda cada ferro da sua obra')
+        ->assertSee('167')
+        ->assertSee('Os 42 erros que mais estragam estruturas')
+        ->assertSee('Garantia de 7 dias')
+        ->assertSee(route('checkout.show', ['product' => $product->slug]), false);
+
+    $product->update(['sales_page' => [...$page, 'enabled' => false]]);
+
+    $this->get($product->url)
+        ->assertOk()
+        ->assertDontSee('Entenda cada ferro da sua obra')
+        ->assertSee($product->title);
+});
+
+it('hides the empty reviews block from visitors', function () {
+    $product = makeProduct();
+
+    $this->get($product->url)
+        ->assertOk()
+        ->assertDontSee('id="avaliacoes"', false);
+});
+
 it('shows a real PDF preview and only embeds supported sales video links', function () {
     $product = makeProduct([
         'preview_pdf_path' => 'products/previews/exemplo.pdf',

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\ProductType;
 use App\Models\Product;
 use App\Services\ImageService;
+use Database\Seeders\Support\SalesPageContent;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -110,6 +111,7 @@ HTML,
                 'Leitura online e download do PDF na sua biblioteca',
             ],
             'sales_reasons' => $salesReasons,
+            'sales_page' => SalesPageContent::concreteEbook(),
             'specs' => [
                 ['label' => 'Formato', 'value' => 'PDF + leitura online'],
                 ['label' => 'Extensão', 'value' => '161 páginas no PDF'],
@@ -235,6 +237,11 @@ HTML,
         if (! collect($faq)->contains('question', 'Possuirei acesso vitalício?')) {
             $faq[] = ['question' => 'Possuirei acesso vitalício?', 'answer' => 'Sim. O ebook permanece na sua biblioteca sem prazo de expiração enquanto sua conta estiver ativa; você pode ler online e baixar o PDF quando precisar. Melhorias e atualizações de normas incorporadas a esta edição são disponibilizadas sem custo adicional. Novas edições podem ser vendidas separadamente.'];
             $changes['faq'] = $faq;
+        }
+
+        // Only fills a missing page: once it exists, the admin owns its content.
+        if (blank($product->sales_page)) {
+            $changes['sales_page'] = SalesPageContent::concreteEbook();
         }
 
         if ($changes !== []) {
