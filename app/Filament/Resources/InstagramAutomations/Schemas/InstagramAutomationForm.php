@@ -25,8 +25,8 @@ use Throwable;
 
 class InstagramAutomationForm
 {
-    /** Instagram caps a direct message at 1000 characters; the tracked link needs room. */
-    private const DM_MAX_LENGTH = 900;
+    /** Instagram caps the text of a message with a button at 640 characters. */
+    private const DM_MAX_LENGTH = 640;
 
     /**
      * Starting set of public replies: varied wording (less spam-like), they
@@ -132,9 +132,17 @@ class InstagramAutomationForm
                     TextInput::make('link_url')
                         ->label('Link de destino')
                         ->placeholder('https://ronaldoaires.eng.br/ebooks/...')
-                        ->helperText('Opcional. A pessoa recebe um link curto do seu site que conta o clique e leva para cá.')
+                        ->helperText('Opcional. Vai num botão abaixo da mensagem, que passa pelo seu site para contar o clique.')
                         ->url()
                         ->maxLength(1000)
+                        ->live(onBlur: true),
+
+                    TextInput::make('link_button_label')
+                        ->label('Texto do botão')
+                        ->placeholder(InstagramAutomation::DEFAULT_LINK_BUTTON_LABEL)
+                        ->helperText('Até 20 caracteres. Ex: Baixar o ebook, Ver a planilha.')
+                        ->maxLength(20)
+                        ->visible(fn (Get $get) => filled($get('link_url')))
                         ->live(onBlur: true),
                 ]),
 
@@ -220,13 +228,14 @@ class InstagramAutomationForm
     }
 
     /**
-     * @return array{directMessage: string, publicReply: ?string}
+     * @return array{directMessage: string, buttonLabel: ?string, buttonUrl: ?string, publicReply: ?string}
      */
     private static function previewData(Get $get): array
     {
         $draft = new InstagramAutomation([
             'dm_message' => (string) $get('dm_message'),
             'link_url' => $get('link_url'),
+            'link_button_label' => $get('link_button_label'),
             'reply_publicly' => (bool) $get('reply_publicly'),
             'public_replies' => self::repeaterTexts($get('public_replies')),
         ]);
@@ -234,10 +243,10 @@ class InstagramAutomationForm
         $exampleUsername = 'seguidor.exemplo';
 
         return [
-            'directMessage' => filled($draft->dm_message) || filled($draft->link_url)
-                // An example token, so the preview shows the real short link format.
-                ? $draft->directMessageText($exampleUsername, 'Ab3dE5gH7j')
-                : '',
+            'directMessage' => $draft->directMessageBody($exampleUsername),
+            'buttonLabel' => $draft->hasLink() ? $draft->linkButtonLabel() : null,
+            // An example token, so the preview shows the real short link format.
+            'buttonUrl' => $draft->trackedLinkUrl('Ab3dE5gH7j'),
             'publicReply' => $draft->randomPublicReply($exampleUsername),
         ];
     }

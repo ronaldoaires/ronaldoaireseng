@@ -111,6 +111,38 @@ class InstagramService
     }
 
     /**
+     * Private reply with the link in a button: links pasted in the text of
+     * automated messages are not clickable on Instagram.
+     *
+     * @return array{recipient_id?: string, message_id?: string}
+     *
+     * @throws RequestException
+     */
+    public function sendPrivateButtonReply(string $commentId, string $text, string $buttonTitle, string $url): array
+    {
+        return $this->client()
+            ->post('/'.$this->accountId().'/messages', [
+                'recipient' => ['comment_id' => $commentId],
+                'message' => [
+                    'attachment' => [
+                        'type' => 'template',
+                        'payload' => [
+                            'template_type' => 'button',
+                            'text' => $text,
+                            'buttons' => [[
+                                'type' => 'web_url',
+                                'url' => $url,
+                                'title' => $buttonTitle,
+                            ]],
+                        ],
+                    ],
+                ],
+            ])
+            ->throw()
+            ->json();
+    }
+
+    /**
      * Public answer under the comment, shown on the post.
      *
      * @return array{id?: string}

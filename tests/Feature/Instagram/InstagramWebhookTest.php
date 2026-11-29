@@ -71,9 +71,13 @@ it('rejects a webhook without a valid signature with 401', function () {
         ->assertUnauthorized();
 });
 
-it('sends the direct message with a tracked link when a comment matches', function () {
+it('sends the direct message with the tracked link in a button when a comment matches', function () {
     fakeInstagramApi();
-    $automation = InstagramAutomation::factory()->create(['media_id' => '17900000001', 'keywords' => ['link']]);
+    $automation = InstagramAutomation::factory()->create([
+        'media_id' => '17900000001',
+        'keywords' => ['link'],
+        'link_button_label' => 'Baixar o ebook',
+    ]);
 
     postInstagramComment()->assertOk();
 
@@ -87,8 +91,46 @@ it('sends the direct message with a tracked link when a comment matches', functi
 
     Http::assertSent(fn (Request $request) => $request->url() === 'https://graph.facebook.com/v23.0/'.IG_ACCOUNT_ID.'/messages'
         && $request['recipient'] === ['comment_id' => '18000000001']
-        && $request['message']['text'] === "Oi @maria.obra! Aqui está o link que você pediu:\n\n".route('instagram.link', $run->link_token));
+        && $request['message']['attachment']['payload'] === [
+            'template_type' => 'button',
+            'text' => 'Oi @maria.obra! Aqui está o link que você pediu:',
+            'buttons' => [[
+                'type' => 'web_url',
+                'url' => route('instagram.link', $run->link_token),
+                'title' => 'Baixar o ebook',
+            ]],
+        ]);
     Http::assertSentCount(1);
+});
+
+it('falls back to the link in the text when Instagram refuses the button', function () {
+    Http::fake([
+        'graph.facebook.com/*/messages' => Http::sequence()
+            ->push(['error' => ['code' => 100, 'message' => 'Invalid parameter']], 400)
+            ->push(['recipient_id' => '2600000001', 'message_id' => 'm_1']),
+    ]);
+    InstagramAutomation::factory()->create(['media_id' => '17900000001']);
+
+    postInstagramComment()->assertOk();
+
+    $run = InstagramAutomationRun::sole();
+
+    expect($run)
+        ->status->toBe(InstagramRunStatus::Sent)
+        ->error->toBe('Botão recusado pelo Instagram (100 Invalid parameter). Enviado com o link no texto.');
+    Http::assertSent(fn (Request $request) => ($request['message']['text'] ?? null)
+        === "Oi @maria.obra! Aqui está o link que você pediu:\n\n".route('instagram.link', $run->link_token));
+    Http::assertSentCount(2);
+});
+
+it('sends a plain text message when the automation has no link', function () {
+    fakeInstagramApi();
+    InstagramAutomation::factory()->create(['media_id' => '17900000001', 'link_url' => null, 'dm_message' => 'Valeu, {usuario}!']);
+
+    postInstagramComment()->assertOk();
+
+    Http::assertSent(fn (Request $request) => $request['message'] === ['text' => 'Valeu, @maria.obra!']);
+    expect(InstagramAutomationRun::sole()->link_token)->toBeNull();
 });
 
 it('also replies publicly when the automation asks for it', function () {
@@ -171,7 +213,8 @@ it('records the API error when the direct message fails', function () {
         ->status->toBe(InstagramRunStatus::Failed)
         ->error->toBe('Direct: 10 Application does not have permission')
         ->public_reply_sent_at->toBeNull();
-    Http::assertSentCount(1);
+    // The button attempt, then the plain-text fallback.
+    Http::assertSentCount(2);
 });
 
 it('lets the same person try again after a failed direct message', function () {

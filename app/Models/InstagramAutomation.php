@@ -26,6 +26,9 @@ class InstagramAutomation extends Model
     /** Placeholder replaced by the commenter's @username in every text. */
     public const USERNAME_PLACEHOLDER = '{usuario}';
 
+    /** Button text used when the automation does not set one (Instagram allows 20 characters). */
+    public const DEFAULT_LINK_BUTTON_LABEL = 'Acessar o link';
+
     protected $fillable = [
         'name',
         'is_active',
@@ -37,6 +40,7 @@ class InstagramAutomation extends Model
         'match_type',
         'dm_message',
         'link_url',
+        'link_button_label',
         'reply_publicly',
         'public_replies',
     ];
@@ -115,19 +119,47 @@ class InstagramAutomation extends Model
 
     // ─── Message building ───────────────────────────────────────────
 
+    public function hasLink(): bool
+    {
+        return filled($this->link_url);
+    }
+
     /**
-     * Full text of the direct message, exactly as the commenter receives it.
+     * Message text without the link: with a link, it goes in a button below it.
+     */
+    public function directMessageBody(?string $username): string
+    {
+        return $this->replaceUsername((string) $this->dm_message, $username);
+    }
+
+    public function linkButtonLabel(): string
+    {
+        return filled($this->link_button_label) ? $this->link_button_label : self::DEFAULT_LINK_BUTTON_LABEL;
+    }
+
+    /**
+     * The short link of the site that counts the click, or the destination
+     * itself when there is no run yet (admin preview).
+     */
+    public function trackedLinkUrl(?string $linkToken): ?string
+    {
+        if (! $this->hasLink()) {
+            return null;
+        }
+
+        return $linkToken !== null ? route('instagram.link', ['token' => $linkToken]) : $this->link_url;
+    }
+
+    /**
+     * Plain-text version with the link on its own line, used when Instagram
+     * refuses the button message.
      */
     public function directMessageText(?string $username, ?string $linkToken): string
     {
-        $text = $this->replaceUsername($this->dm_message, $username);
+        $text = $this->directMessageBody($username);
 
-        if (filled($this->link_url)) {
-            $link = $linkToken !== null
-                ? route('instagram.link', ['token' => $linkToken])
-                : $this->link_url;
-
-            $text = rtrim($text)."\n\n".$link;
+        if ($this->hasLink()) {
+            $text = rtrim($text)."\n\n".$this->trackedLinkUrl($linkToken);
         }
 
         return $text;

@@ -87,17 +87,14 @@ class InstagramAutomationService
     private function send(InstagramAutomation $automation, InstagramAutomationRun $run): void
     {
         try {
-            $this->instagram->sendPrivateReply(
-                $run->comment_id,
-                $automation->directMessageText($run->commenter_username, $run->link_token),
-            );
+            $note = $this->sendDirectMessage($automation, $run);
         } catch (RequestException $exception) {
             $run->update(['error' => 'Direct: '.InstagramService::errorMessage($exception)]);
 
             return;
         }
 
-        $run->update(['status' => InstagramRunStatus::Sent, 'dm_sent_at' => now()]);
+        $run->update(['status' => InstagramRunStatus::Sent, 'dm_sent_at' => now(), 'error' => $note]);
 
         $publicReply = $automation->randomPublicReply($run->commenter_username);
 
@@ -111,6 +108,45 @@ class InstagramAutomationService
         } catch (RequestException $exception) {
             // The direct message already went out, so the run stays "sent".
             $run->update(['error' => 'Resposta pública: '.InstagramService::errorMessage($exception)]);
+        }
+    }
+
+    /**
+     * Sends the link in a button; if Instagram refuses that format, sends the
+     * plain-text version instead. Returns a note for the history when the
+     * fallback was used.
+     *
+     * @throws RequestException
+     */
+    private function sendDirectMessage(InstagramAutomation $automation, InstagramAutomationRun $run): ?string
+    {
+        if (! $automation->hasLink()) {
+            $this->instagram->sendPrivateReply($run->comment_id, $automation->directMessageBody($run->commenter_username));
+
+            return null;
+        }
+
+        try {
+            $this->instagram->sendPrivateButtonReply(
+                $run->comment_id,
+                $automation->directMessageBody($run->commenter_username),
+                $automation->linkButtonLabel(),
+                (string) $automation->trackedLinkUrl($run->link_token),
+            );
+
+            return null;
+        } catch (RequestException $exception) {
+            // A 5xx or a timeout may mean the message went out; only a clear refusal is retried.
+            if (! $exception->response->clientError()) {
+                throw $exception;
+            }
+
+            $this->instagram->sendPrivateReply(
+                $run->comment_id,
+                $automation->directMessageText($run->commenter_username, $run->link_token),
+            );
+
+            return 'Botão recusado pelo Instagram ('.InstagramService::errorMessage($exception).'). Enviado com o link no texto.';
         }
     }
 

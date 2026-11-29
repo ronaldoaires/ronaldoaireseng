@@ -4,13 +4,10 @@
 --}}
 @php
     /** @var string $directMessage */
+    /** @var string|null $buttonLabel */
+    /** @var string|null $buttonUrl */
     /** @var string|null $publicReply */
-    $linkPattern = '~(https?://[^\s<]+)~';
-    $renderMessage = fn (string $text) => preg_replace(
-        $linkPattern,
-        '<span style="color:#93c5fd;text-decoration:underline;word-break:break-all">$1</span>',
-        nl2br(e($text)),
-    );
+    $hasContent = filled($directMessage) || filled($buttonLabel);
 @endphp
 
 <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(127,127,127,.25);background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
@@ -23,9 +20,19 @@
     </div>
 
     <div style="padding:16px 14px;min-height:140px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px">
-        @if (filled($directMessage))
-            <div style="align-self:flex-end;max-width:85%;background:#3797f0;border-radius:18px 18px 4px 18px;padding:9px 13px;font-size:14px;line-height:1.4;overflow-wrap:anywhere">
-                {!! $renderMessage($directMessage) !!}
+        @if ($hasContent)
+            <div style="align-self:flex-end;max-width:85%;border-radius:18px 18px 4px 18px;overflow:hidden;background:#262626">
+                @if (filled($directMessage))
+                    <div style="background:#3797f0;padding:9px 13px;font-size:14px;line-height:1.4;overflow-wrap:anywhere">
+                        {!! nl2br(e($directMessage)) !!}
+                    </div>
+                @endif
+
+                @if (filled($buttonLabel))
+                    <div style="padding:10px 13px;text-align:center;font-size:14px;font-weight:600;border-top:1px solid rgba(255,255,255,.15)">
+                        {{ $buttonLabel }}
+                    </div>
+                @endif
             </div>
             <span style="align-self:flex-end;font-size:11px;opacity:.5">Enviada automaticamente</span>
         @else
@@ -33,6 +40,12 @@
         @endif
     </div>
 </div>
+
+@if (filled($buttonUrl))
+    <p style="margin-top:8px;font-size:12px;opacity:.7;overflow-wrap:anywhere">
+        O botão abre {{ $buttonUrl }}
+    </p>
+@endif
 
 @if (filled($publicReply))
     <div style="margin-top:14px;border-radius:12px;border:1px solid rgba(127,127,127,.25);padding:12px 14px;font-size:13px;line-height:1.4">
@@ -42,5 +55,5 @@
 @endif
 
 <p style="margin-top:10px;font-size:12px;opacity:.6">
-    Na prévia, {{ '@' }}seguidor.exemplo aparece no lugar de {usuario}. O link curto muda para cada pessoa.
+    Na prévia, {{ '@' }}seguidor.exemplo aparece no lugar de {usuario}. O link curto muda para cada pessoa. No Instagram para computador o botão não aparece, só no app.
 </p>
