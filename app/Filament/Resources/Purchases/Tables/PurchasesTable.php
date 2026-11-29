@@ -24,14 +24,20 @@ class PurchasesTable
                     ->label('Data')
                     ->dateTime('d/m/Y H:i')
                     ->placeholder('Não pago')
-                    ->description(fn (Purchase $record) => 'Registrado em ' . $record->created_at?->format('d/m/Y'))
+                    ->description(fn (Purchase $record) => 'Registrado em '.$record->created_at?->format('d/m/Y'))
                     ->sortable(),
 
-                TextColumn::make('user.name')
+                // Guest orders have no account: the name and phone typed at checkout identify them.
+                TextColumn::make('buyer')
                     ->label('Comprador')
-                    ->searchable()
-                    ->sortable()
-                    ->description(fn (Purchase $record) => $record->user?->email),
+                    ->state(fn (Purchase $record) => $record->user?->name ?? $record->licensed_name)
+                    ->description(fn (Purchase $record) => $record->user?->email ?? trim(($record->payer_phone ?? '').' · sem e-mail', ' ·'))
+                    ->searchable(query: fn ($query, string $search) => $query->where(fn ($query) => $query
+                        ->where('licensed_name', 'like', "%{$search}%")
+                        ->orWhere('payer_phone', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($query) => $query
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%")))),
 
                 TextColumn::make('product.title')
                     ->label('Produto')
@@ -56,11 +62,11 @@ class PurchasesTable
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => Purchase::statusOptions()[$state] ?? $state)
                     ->color(fn (?string $state) => match ($state) {
-                        'paid'     => 'success',
-                        'pending'  => 'warning',
+                        'paid' => 'success',
+                        'pending' => 'warning',
                         'refunded' => 'info',
-                        'failed'   => 'danger',
-                        default    => 'gray',
+                        'failed' => 'danger',
+                        default => 'gray',
                     })
                     ->sortable(),
 
@@ -85,7 +91,7 @@ class PurchasesTable
                     ->label('Origem')
                     ->options([
                         Purchase::SOURCE_CHECKOUT => 'Site',
-                        Purchase::SOURCE_MANUAL   => 'Liberado no painel',
+                        Purchase::SOURCE_MANUAL => 'Liberado no painel',
                     ]),
 
                 SelectFilter::make('product_id')
@@ -95,11 +101,21 @@ class PurchasesTable
                     ->preload(),
             ])
             ->recordActions([
+                // Support: send this link to a buyer who lost it (it is how guests download).
+                Action::make('order')
+                    ->icon('heroicon-o-link')
+                    ->iconButton()
+                    ->size(Size::Large)
+                    ->tooltip('Abrir a página do pedido')
+                    ->visible(fn (Purchase $record) => $record->uuid !== null)
+                    ->url(fn (Purchase $record) => route('orders.show', ['purchase' => $record->uuid]))
+                    ->openUrlInNewTab(),
+
                 Action::make('product')
                     ->icon('heroicon-o-book-open')
                     ->iconButton()
                     ->size(Size::Large)
-                    ->tooltip(fn (Purchase $record) => 'Abrir ' . $record->product?->title)
+                    ->tooltip(fn (Purchase $record) => 'Abrir '.$record->product?->title)
                     ->visible(fn (Purchase $record) => $record->product !== null)
                     ->url(fn (Purchase $record) => ProductResource::getUrl('edit', ['record' => $record->product])),
 
@@ -114,7 +130,7 @@ class PurchasesTable
                     ->visible(fn (Purchase $record) => $record->isManual() && $record->isPaid())
                     ->authorize('update')
                     ->requiresConfirmation()
-                    ->modalHeading(fn (Purchase $record) => 'Revogar o acesso de ' . $record->user?->name . '?')
+                    ->modalHeading(fn (Purchase $record) => 'Revogar o acesso de '.($record->user?->name ?? $record->licensed_name).'?')
                     ->action(function (Purchase $record) {
                         $record->update(['status' => 'cancelled']);
 

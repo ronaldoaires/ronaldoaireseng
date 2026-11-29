@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\Products\RelationManagers;
 
+use App\Enums\ProductType;
 use App\Models\ProductFile;
+use App\Services\LicensedPdfService;
+use Closure;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -13,6 +16,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Files the buyer downloads. They live on the private disk and are only
@@ -51,6 +55,17 @@ class FilesRelationManager extends RelationManager
                     'application/octet-stream',
                 ])
                 ->maxSize(51200)
+                // Ebook PDFs get the buyer's name on every page: refuse a PDF the stamp cannot read
+                // now, instead of a failed download after someone paid.
+                ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                    $isEbookPdf = $value instanceof UploadedFile
+                        && strtolower($value->getClientOriginalExtension()) === 'pdf'
+                        && $this->getOwnerRecord()->type === ProductType::Ebook;
+
+                    if ($isEbookPdf && ! LicensedPdfService::canStamp($value->getRealPath())) {
+                        $fail('Este PDF usa uma compressão que o carimbo com o nome do comprador não consegue ler. Salve de novo como PDF compatível (versão 1.4) e envie outra vez.');
+                    }
+                }])
                 ->helperText('PDF, Excel (.xlsx/.xlsm) ou ZIP, até 50 MB. Nunca fica público: só quem comprou baixa.')
                 ->required(),
 

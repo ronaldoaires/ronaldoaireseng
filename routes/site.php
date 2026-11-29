@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\ProductType;
+use App\Http\Controllers\Site\AccessLinkController;
 use App\Http\Controllers\Site\CheckoutController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InstagramLinkController;
 use App\Http\Controllers\Site\InstagramWebhookController;
 use App\Http\Controllers\Site\MercadoPagoWebhookController;
+use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
 use App\Http\Controllers\Site\ProductFeedbackController;
 use App\Http\Controllers\Site\SitemapController;
@@ -38,8 +40,7 @@ Route::get('/{type}/{product:slug}/amostra/{chapter:slug}', [ProductController::
     ->scopeBindings()
     ->name('products.preview');
 
-// Checkout: needs a logged-in, verified user. Guests are sent to the login and
-// come back here afterwards (intended URL).
+// Logged-in, verified users only.
 Route::middleware(['auth', 'verified'])->group(function () use ($types) {
     Route::get('/{type}/{product:slug}/avaliar', [ProductFeedbackController::class, 'reviewForm'])
         ->where('type', $types)
@@ -59,16 +60,48 @@ Route::middleware(['auth', 'verified'])->group(function () use ($types) {
         ->middleware('throttle:5,1')
         ->name('products.feedback.suggestion.store');
 
-    Route::get('/comprar/{product:slug}', [CheckoutController::class, 'show'])->name('checkout.show');
-
-    Route::post('/comprar/{product:slug}', [CheckoutController::class, 'store'])
-        ->middleware('throttle:10,1')
-        ->name('checkout.store');
-
     Route::get('/compra/{purchase}/retorno', [CheckoutController::class, 'finish'])
         ->whereNumber('purchase')
         ->name('checkout.finish');
 });
+
+// Checkout and order page: open to guests. See CheckoutController for the rules.
+Route::get('/comprar/{product:slug}', [CheckoutController::class, 'show'])->name('checkout.show');
+
+Route::post('/comprar/{product:slug}', [CheckoutController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('checkout.store');
+
+Route::get('/pedido/{purchase:uuid}', [OrderController::class, 'show'])->name('orders.show');
+
+Route::get('/pedido/{purchase:uuid}/status', [OrderController::class, 'status'])
+    ->middleware('throttle:60,1')
+    ->name('orders.status');
+
+Route::post('/pedido/{purchase:uuid}/pix', [OrderController::class, 'renewPix'])
+    ->middleware('throttle:6,1')
+    ->name('orders.pix');
+
+Route::post('/pedido/{purchase:uuid}/acesso', [OrderController::class, 'claim'])
+    ->middleware('throttle:6,1')
+    ->name('orders.claim');
+
+Route::get('/pedido/{purchase:uuid}/arquivos/{file}/baixar', [OrderController::class, 'download'])
+    ->whereNumber('file')
+    ->middleware('throttle:30,1')
+    ->name('orders.download');
+
+// Password-less access for buyers (link e-mailed after the payment).
+Route::get('/meu-acesso', [AccessLinkController::class, 'create'])->name('access.create');
+
+Route::post('/meu-acesso', [AccessLinkController::class, 'store'])
+    ->middleware('throttle:6,1')
+    ->name('access.store');
+
+Route::get('/meu-acesso/{user}/{hash}', [AccessLinkController::class, 'login'])
+    ->whereNumber('user')
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('access.login');
 
 // Called by Mercado Pago's servers: no session and no CSRF token. The x-signature header is the protection.
 Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)

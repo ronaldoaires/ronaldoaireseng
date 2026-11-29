@@ -49,6 +49,9 @@ return [
     'mercadopago' => [
         'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
         'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
+        // Sent as the Pix payer when the buyer gave no e-mail. It must not be the
+        // e-mail of the Mercado Pago account that receives the payments.
+        'payer_email' => env('MERCADOPAGO_PAYER_EMAIL', 'contato@ronaldoaires.eng.br'),
     ],
     // Instagram API with Facebook Login (system user token, never expires).
     'instagram' => [

@@ -34,7 +34,7 @@
                                 <x-ui.button :href="route('account.library.show', ['product' => $product->slug])" variant="tonal">Abrir</x-ui.button>
                             @elseif ($purchase->status === 'pending' && $product->isPublished() && ! $purchase->isManual())
                                 @if ($purchase->payment_id !== null)
-                                    <x-ui.button :href="route('checkout.finish', ['purchase' => $purchase->id, 'payment_id' => $purchase->payment_id])" variant="outline">Acompanhar pagamento</x-ui.button>
+                                    <x-ui.button :href="route('orders.show', ['purchase' => $purchase->uuid])" variant="outline">Acompanhar pagamento</x-ui.button>
                                 @else
                                     <x-ui.button :href="route('checkout.show', ['product' => $product->slug])" variant="outline">Continuar pagamento</x-ui.button>
                                 @endif

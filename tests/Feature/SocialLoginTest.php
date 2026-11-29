@@ -74,6 +74,7 @@ it('uses the confirmed checkout name for a Google customer ebook license', funct
         'licensed_name' => 'Ana Maria Silva',
         'cpf' => '529.982.247-25',
         'phone' => '(66) 99999-8888',
+        'payment_method' => 'card',
         'terms' => '1',
     ])->assertRedirect('https://mp.test/pay/1');
 

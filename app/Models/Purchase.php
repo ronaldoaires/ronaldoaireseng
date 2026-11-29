@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class Purchase extends Model
 {
@@ -12,17 +14,29 @@ class Purchase extends Model
 
     public const SOURCE_MANUAL = 'manual';
 
+    /** The order link delivers the files for this many days after the payment. */
+    public const LINK_DAYS = 30;
+
+    /** Downloads allowed through the order link (an account library has no limit). */
+    public const LINK_DOWNLOADS = 10;
+
     protected $fillable = [
         'user_id',
         'product_id',
         'amount',
         'licensed_name',
+        'payer_cpf',
+        'payer_phone',
         'status',
         'source',
         'payment_id',
         'payment_url',
         'payment_method',
+        'pix_qr_code',
+        'pix_qr_image',
+        'pix_expires_at',
         'paid_at',
+        'download_count',
         'notes',
         'last_chapter_id',
         'last_read_at',
@@ -32,7 +46,23 @@ class Purchase extends Model
         'amount' => 'decimal:2',
         'paid_at' => 'datetime',
         'last_read_at' => 'datetime',
+        'pix_expires_at' => 'datetime',
+        'download_count' => 'integer',
+        'payer_cpf' => 'encrypted',
     ];
+
+    protected $hidden = [
+        'payer_cpf',
+        'pix_qr_image',
+    ];
+
+    protected static function booted(): void
+    {
+        // Public order code: it goes in the order page URL instead of the id.
+        static::creating(function (Purchase $purchase) {
+            $purchase->uuid ??= (string) Str::uuid();
+        });
+    }
 
     public function user(): BelongsTo
     {
@@ -58,6 +88,64 @@ class Purchase extends Model
     public function isPaid(): bool
     {
         return $this->status === 'paid' && $this->paid_at !== null;
+    }
+
+    public function linkExpiresAt(): ?Carbon
+    {
+        return $this->paid_at?->copy()->addDays(self::LINK_DAYS);
+    }
+
+    public function linkDownloadsLeft(): int
+    {
+        return max(0, self::LINK_DOWNLOADS - (int) $this->download_count);
+    }
+
+    /**
+     * Whether the order link still delivers the files.
+     */
+    public function linkIsUsable(): bool
+    {
+        return $this->isPaid()
+            && $this->linkExpiresAt()->isFuture()
+            && $this->linkDownloadsLeft() > 0;
+    }
+
+    /**
+     * Spends one download of the order link. Atomic, so two clicks at the
+     * same time cannot go past the limit.
+     */
+    public function consumeLinkDownload(): bool
+    {
+        $consumed = static::query()
+            ->whereKey($this->id)
+            ->where('download_count', '<', self::LINK_DOWNLOADS)
+            ->increment('download_count');
+
+        if ($consumed) {
+            $this->download_count++;
+        }
+
+        return $consumed > 0;
+    }
+
+    /**
+     * Pending Pix whose QR Code can still be paid.
+     */
+    public function hasActivePix(): bool
+    {
+        return $this->status === 'pending'
+            && filled($this->pix_qr_code)
+            && $this->pix_expires_at?->isFuture() === true;
+    }
+
+    /**
+     * Drops the QR Code of an earlier Pix attempt.
+     *
+     * @return array<string, null>
+     */
+    public static function withoutPix(): array
+    {
+        return ['pix_qr_code' => null, 'pix_qr_image' => null, 'pix_expires_at' => null];
     }
 
     public function isManual(): bool

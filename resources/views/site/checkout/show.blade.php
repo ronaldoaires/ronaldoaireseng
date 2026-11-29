@@ -2,7 +2,13 @@
     <div class="mx-auto max-w-6xl px-4 py-8">
         <h1 class="text-2xl font-bold tracking-tight text-ink">{{ $isFree ? 'Receber material' : 'Finalizar compra' }}</h1>
         <p class="mt-1 text-sm text-muted">
-            {{ $isFree ? 'Confirme e o material vai direto para a sua biblioteca.' : 'Confira o pedido e complete seus dados para seguir ao pagamento.' }}
+            @if ($isFree)
+                Confirme e o material vai direto para a sua biblioteca.
+            @elseif ($isGuest)
+                Preencha seus dados e pague com Pix aqui mesmo. Não precisa de cadastro nem de e-mail.
+            @else
+                Confira seus dados e escolha como pagar.
+            @endif
         </p>
 
         {{-- On phones the order summary comes first: people check what they are buying before typing. --}}
@@ -26,7 +32,7 @@
                             <p class="text-sm text-subtle line-through">{{ $product->formattedCompareAtPrice() }}</p>
                         @endif
                         <p class="text-3xl font-bold leading-none text-ink">{{ $product->formattedPrice() }}</p>
-                        <p class="mt-2 text-sm text-muted">Pagamento único. Você escolhe Pix ou cartão no ambiente seguro do Mercado Pago.</p>
+                        <p class="mt-2 text-sm text-muted">Pagamento único, processado pelo Mercado Pago. Com Pix, o acesso é liberado assim que o pagamento cai.</p>
                     @endif
                 </div>
 
@@ -50,13 +56,26 @@
                 class="space-y-6 rounded-card bg-surface p-6 shadow-card lg:order-1 lg:col-span-3">
                 @csrf
 
+                @if ($isGuest)
+                    <x-auth.bot-trap />
+
+                    <p class="text-sm text-muted">
+                        Já tem conta?
+                        <a href="{{ route('login') }}" class="font-medium text-primary underline">Entrar</a>
+                    </p>
+                @endif
+
                 @if ($isEbook)
                     <div>
                         <h2 class="text-lg font-semibold text-ink">Nome no ebook</h2>
                         <p class="mt-1 text-sm text-muted">Confira como seu nome aparecerá em todas as páginas do PDF.</p>
                     </div>
 
-                    <x-ui.input name="licensed_name" label="Seu nome" :value="$licensedName" autocomplete="name" maxlength="100" required />
+                    <x-ui.input name="licensed_name" label="Seu nome" :value="$name" autocomplete="name" maxlength="100" required />
+                @endif
+
+                @if ($isGuest && ! $isEbook)
+                    <x-ui.input name="name" label="Seu nome" autocomplete="name" maxlength="100" required />
                 @endif
 
                 @unless ($isFree)
@@ -87,6 +106,32 @@
                         placeholder="(66) 99999-9999"
                         hint="Usado apenas para suporte da sua compra."
                         required />
+
+                    <fieldset>
+                        <legend class="mb-1.5 block text-sm font-medium text-ink">Forma de pagamento</legend>
+
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-4 has-checked:border-primary has-checked:ring-2 has-checked:ring-primary/20">
+                                <input type="radio" name="payment_method" value="pix" @checked(old('payment_method', 'pix') === 'pix') class="mt-0.5 size-5 shrink-0 accent-primary">
+                                <span>
+                                    <span class="block font-semibold text-ink">Pix</span>
+                                    <span class="block text-sm text-muted">QR Code aqui na página. Baixa na hora.</span>
+                                </span>
+                            </label>
+
+                            <label class="flex cursor-pointer items-start gap-3 rounded-control border border-line bg-surface p-4 has-checked:border-primary has-checked:ring-2 has-checked:ring-primary/20">
+                                <input type="radio" name="payment_method" value="card" @checked(old('payment_method') === 'card') class="mt-0.5 size-5 shrink-0 accent-primary">
+                                <span>
+                                    <span class="block font-semibold text-ink">Cartão</span>
+                                    <span class="block text-sm text-muted">No ambiente seguro do Mercado Pago.</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        @error('payment_method')
+                            <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </fieldset>
                 @endunless
 
                 @error('payment')
@@ -119,7 +164,12 @@
                     </p>
                 @endif
 
-                <x-ui.button size="lg" class="w-full">{{ $isFree ? 'Adicionar à minha biblioteca' : 'Ir para o pagamento' }}</x-ui.button>
+                <x-ui.button size="lg" class="w-full">{{ $isFree ? ($isGuest ? 'Receber o material' : 'Adicionar à minha biblioteca') : 'Continuar para o pagamento' }}</x-ui.button>
+
+                <p class="text-center text-sm text-muted">
+                    Já comprou e não recebeu o acesso?
+                    <a href="{{ route('access.create') }}" class="font-medium text-primary underline">Receber o link de novo</a>
+                </p>
             </form>
         </div>
     </div>

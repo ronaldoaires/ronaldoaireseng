@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Purchase;
+use App\Notifications\AccessLinkNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Turns a Mercado Pago payment into local purchase state. Safe to run many
@@ -57,19 +59,21 @@ class PurchaseSyncService
             return $purchase;
         }
 
-        $status = match ($payment['status'] ?? null) {
-            'approved' => 'paid',
-            'rejected' => 'failed',
-            'cancelled' => 'cancelled',
-            'refunded', 'charged_back' => 'refunded',
-            default => 'pending', // pending, in_process, authorized...
-        };
+        $status = $this->statusOf($payment);
+
+        // A new Pix replaces the previous attempt: the old QR Code expiring or
+        // being cancelled later must not touch it. Paying it still counts.
+        if ($status !== 'paid' && filled($purchase->pix_qr_code) && $purchase->payment_id !== $paymentId) {
+            return $purchase;
+        }
 
         if ($status === 'paid' && ! $this->matchesPurchaseAmount($payment, $purchase)) {
             Log::warning("Mercado Pago: payment {$paymentId} amount or currency differs from purchase {$purchase->id}.");
 
             return $purchase;
         }
+
+        $wasPaid = $purchase->isPaid();
 
         $attributes = [
             'status' => $status,
@@ -83,11 +87,41 @@ class PurchaseSyncService
                 ? Carbon::parse($payment['date_approved'])->setTimezone(config('app.timezone'))
                 : now();
 
+            $attributes += Purchase::withoutPix();
         }
 
         $purchase->update($attributes);
 
+        // A guest who gave no e-mail gets the files on the order page instead.
+        if ($status === 'paid' && ! $wasPaid && $purchase->user) {
+            $this->sendAccess($purchase);
+        }
+
         return $purchase;
+    }
+
+    /**
+     * E-mails the buyer the link to the library. A mail failure must not make
+     * Mercado Pago retry: the purchase is already released.
+     */
+    private function sendAccess(Purchase $purchase): void
+    {
+        try {
+            $purchase->user->notify(new AccessLinkNotification($purchase->product));
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function statusOf(array $payment): string
+    {
+        return match ($payment['status'] ?? null) {
+            'approved' => 'paid',
+            'rejected' => 'failed',
+            'cancelled' => 'cancelled',
+            'refunded', 'charged_back' => 'refunded',
+            default => 'pending', // pending, in_process, authorized...
+        };
     }
 
     private function matchesPurchaseAmount(array $payment, Purchase $purchase): bool

@@ -4,10 +4,13 @@ use App\Models\Purchase;
 use App\Services\PurchaseSyncService;
 use Illuminate\Support\Facades\Http;
 
-it('sends guests to the login before the checkout', function () {
+it('opens the checkout to guests without asking for an account', function () {
     makeProduct(['slug' => 'concreto-armado']);
 
-    $this->get('/comprar/concreto-armado')->assertRedirect(route('login'));
+    $this->get('/comprar/concreto-armado')
+        ->assertOk()
+        ->assertSee('Não precisa de cadastro nem de e-mail')
+        ->assertSee('name="cpf"', false);
 });
 
 it('releases a free product straight into the library', function () {
@@ -38,7 +41,7 @@ it('asks for CPF and phone and sends paid products to Mercado Pago', function ()
         ->assertSessionHasErrors(['licensed_name', 'cpf', 'phone']);
 
     $this->actingAs($user)
-        ->post('/comprar/concreto-armado', ['licensed_name' => 'Ana Maria', 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+        ->post('/comprar/concreto-armado', ['licensed_name' => 'Ana Maria', 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertRedirect('https://mp.test/pay/1');
 
     $purchase = Purchase::sole();
@@ -63,7 +66,7 @@ it('keeps the same payment link when the buyer returns before paying', function 
     $product = makeProduct(['slug' => 'concreto-armado', 'price' => 79.90]);
 
     $this->actingAs($user)
-        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertRedirect('https://mp.test/pay/1');
 
     $purchase = Purchase::sole();
@@ -71,10 +74,14 @@ it('keeps the same payment link when the buyer returns before paying', function 
     expect($purchase->payment_url)->toBe('https://mp.test/pay/1');
 
     $this->get($product->url)->assertOk()->assertSee('Comprar agora');
-    $this->get('/comprar/concreto-armado')->assertRedirect('https://mp.test/pay/1');
+    // The form comes back, so the buyer can still switch to Pix.
+    $this->get('/comprar/concreto-armado')->assertOk()->assertSee('Continuar para o pagamento');
     $this->get(route('account.purchases'))->assertOk()->assertSee('Continuar pagamento');
-    $this->get(route('checkout.finish', ['purchase' => $purchase->id]))->assertOk()->assertSee('Continuar pagamento');
-    $this->post('/comprar/concreto-armado')->assertRedirect('https://mp.test/pay/1');
+    $this->get(route('checkout.finish', ['purchase' => $purchase->id]))
+        ->assertRedirect(route('orders.show', ['purchase' => $purchase->uuid]));
+    $this->get(route('orders.show', ['purchase' => $purchase->uuid]))->assertOk()->assertSee('Pagamento ainda não concluído');
+    $this->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
+        ->assertRedirect('https://mp.test/pay/1');
 
     expect(Purchase::count())->toBe(1);
     Http::assertSentCount(1);
@@ -90,7 +97,7 @@ it('keeps the payment link available after a rejected or cancelled attempt', fun
     $product = makeProduct(['slug' => 'concreto-armado', 'price' => 79.90]);
 
     $this->actingAs($user)
-        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertRedirect('https://mp.test/pay/1');
 
     $purchase = Purchase::sole();
@@ -106,9 +113,10 @@ it('keeps the payment link available after a rejected or cancelled attempt', fun
         ->and($user->fresh()->owns($product))->toBeFalse();
 
     $this->get($product->url)->assertOk()->assertSee('Comprar agora');
-    $this->get('/comprar/concreto-armado')->assertRedirect('https://mp.test/pay/1');
+    $this->get('/comprar/concreto-armado')->assertOk();
     $this->get(route('account.purchases'))->assertOk()->assertSee('Pagar novamente');
-    $this->post('/comprar/concreto-armado')->assertRedirect('https://mp.test/pay/1');
+    $this->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
+        ->assertRedirect('https://mp.test/pay/1');
 
     expect(Purchase::count())->toBe(1);
     Http::assertSentCount(1);
@@ -130,9 +138,9 @@ it('creates a new checkout for an older failed order without a saved payment lin
     $this->actingAs($user)
         ->get('/comprar/concreto-armado')
         ->assertOk()
-        ->assertSee('Ir para o pagamento');
+        ->assertSee('Continuar para o pagamento');
 
-    $this->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+    $this->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertRedirect('https://mp.test/pay/new');
 
     expect($purchase->fresh()->status)->toBe('pending')
@@ -160,7 +168,7 @@ it('shows payment status instead of creating another checkout while confirmation
     $product = makeProduct(['slug' => 'concreto-armado', 'price' => 79.90]);
 
     $this->actingAs($user)
-        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertRedirect('https://mp.test/pay/1');
 
     $purchase = Purchase::sole();
@@ -172,12 +180,14 @@ it('shows payment status instead of creating another checkout while confirmation
         'external_reference' => 'purchase-'.$purchase->id,
     ]);
 
-    $returnUrl = route('checkout.finish', ['purchase' => $purchase->id, 'payment_id' => '123']);
+    $orderUrl = route('orders.show', ['purchase' => $purchase->uuid]);
 
-    $this->get('/comprar/concreto-armado')->assertRedirect($returnUrl);
-    $this->post('/comprar/concreto-armado')->assertRedirect($returnUrl);
+    $this->get('/comprar/concreto-armado')->assertRedirect($orderUrl);
+    $this->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
+        ->assertRedirect($orderUrl);
     $this->get(route('account.purchases'))->assertOk()->assertSee('Acompanhar pagamento');
-    $this->get($returnUrl)->assertOk()->assertSee('Estamos confirmando seu pagamento');
+    // Back from Mercado Pago with the payment id: it is read again to confirm.
+    $this->get($orderUrl.'?payment_id=123')->assertOk()->assertSee('Estamos confirmando seu pagamento');
 
     expect(Purchase::count())->toBe(1);
     Http::assertSentCount(2);
@@ -193,10 +203,10 @@ it('keeps the checkout button available when Mercado Pago cannot create a prefer
     makeProduct(['slug' => 'concreto-armado', 'price' => 79.90]);
 
     $this->actingAs($user)
-        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888'])
+        ->post('/comprar/concreto-armado', ['licensed_name' => $user->name, 'cpf' => '529.982.247-25', 'phone' => '(66) 99999-8888', 'payment_method' => 'card'])
         ->assertSessionHasErrors('payment');
 
-    $this->get('/comprar/concreto-armado')->assertOk()->assertSee('Ir para o pagamento');
+    $this->get('/comprar/concreto-armado')->assertOk()->assertSee('Continuar para o pagamento');
 
     expect(Purchase::count())->toBe(0);
     Http::assertSentCount(1);

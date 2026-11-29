@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
-use App\Models\Product;
 use App\Models\Purchase;
-use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use UnexpectedValueException;
 
 /**
  * Thin wrapper over the Mercado Pago REST API (no SDK).
@@ -25,19 +26,21 @@ class MercadoPagoService
             ->timeout(15);
     }
 
+    /** Minutes a Pix QR Code can be paid before a new one is needed. */
+    public const PIX_MINUTES = 30;
+
     /**
-     * Creates a Checkout Pro preference for a one-off product purchase.
-     * The answer carries the init_point where the customer pays (Pix or card).
+     * Creates a Checkout Pro preference for a one-off product purchase (card).
+     * The answer carries the init_point where the customer pays.
      */
-    public function createPreference(Purchase $purchase, User $user, Product $product): array
+    public function createPreference(Purchase $purchase, ?string $email): array
     {
-        // Some hosts set serialize_precision=17, which turns 49.9 into 49.899999999999999
-        // in the JSON body. Mercado Pago rejects anything beyond two decimals.
-        ini_set('serialize_precision', '-1');
+        $this->keepTwoDecimals();
 
-        $returnUrl = route('checkout.finish', ['purchase' => $purchase->id]);
+        $product = $purchase->product;
+        $returnUrl = route('orders.show', ['purchase' => $purchase->uuid]);
 
-        return $this->client()->post('/checkout/preferences', [
+        return $this->client()->post('/checkout/preferences', array_filter([
             'items' => [[
                 'id' => (string) $product->id,
                 'title' => $product->title,
@@ -47,7 +50,7 @@ class MercadoPagoService
                 'currency_id' => 'BRL',
                 'unit_price' => round((float) $purchase->amount, 2),
             ]],
-            'payer' => ['email' => $user->email],
+            'payer' => $email ? ['email' => $email] : null,
             // The prefix identifies our purchases in the webhook.
             'external_reference' => 'purchase-'.$purchase->id,
             'back_urls' => [
@@ -57,7 +60,65 @@ class MercadoPagoService
             ],
             'auto_return' => 'approved',
             'notification_url' => route('webhooks.mercadopago'),
-        ])->throw()->json();
+        ], fn ($value) => $value !== null))->throw()->json();
+    }
+
+    /**
+     * Creates a Pix payment, paid with the QR Code shown on our own order page.
+     *
+     * @return array{id: string, qr_code: string, qr_image: ?string, expires_at: Carbon}
+     */
+    public function createPixPayment(Purchase $purchase, string $email, string $name, ?string $cpf): array
+    {
+        $this->keepTwoDecimals();
+
+        $expiresAt = now()->addMinutes(self::PIX_MINUTES);
+        [$firstName, $lastName] = array_pad(explode(' ', trim($name), 2), 2, '');
+
+        $payer = array_filter([
+            'email' => $email,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+        ]);
+
+        if (filled($cpf)) {
+            $payer['identification'] = ['type' => 'CPF', 'number' => $cpf];
+        }
+
+        $payment = $this->client()
+            // A retried request must not create a second charge.
+            ->withHeaders(['X-Idempotency-Key' => 'purchase-'.$purchase->id.'-'.Str::uuid()])
+            ->post('/v1/payments', [
+                'transaction_amount' => round((float) $purchase->amount, 2),
+                'description' => $purchase->product->title,
+                'payment_method_id' => 'pix',
+                'external_reference' => 'purchase-'.$purchase->id,
+                'notification_url' => route('webhooks.mercadopago'),
+                'date_of_expiration' => $expiresAt->format('Y-m-d\TH:i:s.vP'),
+                'payer' => $payer,
+            ])->throw()->json();
+
+        $data = $payment['point_of_interaction']['transaction_data'] ?? [];
+
+        if (! isset($payment['id']) || blank($data['qr_code'] ?? null)) {
+            throw new UnexpectedValueException('Mercado Pago did not return a Pix QR Code.');
+        }
+
+        return [
+            'id' => (string) $payment['id'],
+            'qr_code' => (string) $data['qr_code'],
+            'qr_image' => $data['qr_code_base64'] ?? null,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    /**
+     * Some hosts set serialize_precision=17, which turns 49.9 into 49.899999999999999
+     * in the JSON body. Mercado Pago rejects anything beyond two decimals.
+     */
+    private function keepTwoDecimals(): void
+    {
+        ini_set('serialize_precision', '-1');
     }
 
     public function getPayment(string|int $id): array

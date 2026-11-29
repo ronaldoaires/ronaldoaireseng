@@ -4,12 +4,36 @@ namespace App\Services;
 
 use App\Models\ProductFile;
 use App\Models\Purchase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use setasign\Fpdi\Fpdi;
+use setasign\Fpdi\PdfParser\PdfParserException;
 
+/**
+ * Stamps "Licenciado para {name}" on every page of an ebook PDF.
+ *
+ * The free FPDI parser cannot read PDFs saved with compressed cross-reference
+ * tables (common in recent PDF exporters). The admin refuses those uploads
+ * (canStamp), and a file that still fails is delivered without the stamp
+ * instead of leaving a buyer who paid with an error page.
+ */
 class LicensedPdfService
 {
+    /**
+     * Whether the stamp can be applied to this PDF.
+     */
+    public static function canStamp(string $source): bool
+    {
+        try {
+            (new Fpdi)->setSourceFile($source);
+
+            return true;
+        } catch (PdfParserException) {
+            return false;
+        }
+    }
+
     public function path(ProductFile $file, Purchase $purchase): string
     {
         if ($file->disk !== 'local' || $file->extension() !== 'pdf') {
@@ -43,7 +67,16 @@ class LicensedPdfService
 
         try {
             ini_set('memory_limit', '512M');
-            $this->render($source, $temporary, (string) $name);
+
+            try {
+                $this->render($source, $temporary, (string) $name);
+            } catch (PdfParserException $e) {
+                Log::error("Licensed PDF: file {$file->id} cannot be stamped, delivered without the buyer's name. Upload it again saved as PDF 1.4.", [
+                    'exception' => $e->getMessage(),
+                ]);
+
+                return $file->path;
+            }
 
             if (! rename($temporary, $target) && ! is_file($target)) {
                 throw new RuntimeException('Não foi possível armazenar o PDF personalizado.');

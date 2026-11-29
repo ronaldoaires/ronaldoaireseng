@@ -14,6 +14,7 @@ class ProductDownload extends Model
 
     protected $fillable = [
         'user_id',
+        'purchase_id',
         'product_file_id',
         'ip_address',
         'downloaded_at',
@@ -26,6 +27,11 @@ class ProductDownload extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
     }
 
     public function file(): BelongsTo

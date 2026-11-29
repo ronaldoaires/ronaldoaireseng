@@ -44,5 +44,10 @@
             <a href="{{ route('register') }}" class="font-medium text-primary underline">Cadastre-se</a>
         </p>
 
+        <p class="mt-2 text-sm text-muted text-center">
+            Comprou sem criar senha?
+            <a href="{{ route('access.create') }}" class="font-medium text-primary underline">Receber link de acesso</a>
+        </p>
+
     </div>
 </x-layouts.site>
