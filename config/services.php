@@ -50,5 +50,16 @@ return [
         'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
         'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
     ],
+    // Instagram API with Facebook Login (system user token, never expires).
+    'instagram' => [
+        'app_id' => env('INSTAGRAM_APP_ID'),
+        'app_secret' => env('INSTAGRAM_APP_SECRET'),
+        'account_id' => env('INSTAGRAM_ACCOUNT_ID'),
+        'access_token' => env('INSTAGRAM_ACCESS_TOKEN'),
+        'redirect_uri' => env('INSTAGRAM_REDIRECT_URI'),
+        // Any random string, typed again in the Meta dashboard when the webhook is set up.
+        'webhook_verify_token' => env('INSTAGRAM_WEBHOOK_VERIFY_TOKEN'),
+        'graph_version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
+    ],
 
 ];

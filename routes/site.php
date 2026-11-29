@@ -3,6 +3,8 @@
 use App\Enums\ProductType;
 use App\Http\Controllers\Site\CheckoutController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\InstagramLinkController;
+use App\Http\Controllers\Site\InstagramWebhookController;
 use App\Http\Controllers\Site\MercadoPagoWebhookController;
 use App\Http\Controllers\Site\ProductController;
 use App\Http\Controllers\Site\ProductFeedbackController;
@@ -73,6 +75,22 @@ Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
     ->withoutMiddleware([PreventRequestForgery::class])
     ->middleware('throttle:120,1')
     ->name('webhooks.mercadopago');
+
+// Called by Meta's servers: no session and no CSRF token. The X-Hub-Signature-256 header is the protection.
+Route::get('/webhooks/instagram', [InstagramWebhookController::class, 'verify'])
+    ->middleware('throttle:30,1')
+    ->name('webhooks.instagram.verify');
+
+Route::post('/webhooks/instagram', [InstagramWebhookController::class, 'handle'])
+    ->withoutMiddleware([PreventRequestForgery::class])
+    ->middleware('throttle:300,1')
+    ->name('webhooks.instagram');
+
+// Tracked link sent in the Instagram automation DMs.
+Route::get('/l/{token}', InstagramLinkController::class)
+    ->where('token', '[A-Za-z0-9]{10}')
+    ->middleware('throttle:60,1')
+    ->name('instagram.link');
 
 Route::view('/termos-de-uso', 'site.legal.terms')->name('legal.terms');
 Route::view('/politica-de-privacidade', 'site.legal.privacy')->name('legal.privacy');
