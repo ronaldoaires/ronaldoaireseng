@@ -64,5 +64,15 @@ return [
         'webhook_verify_token' => env('INSTAGRAM_WEBHOOK_VERIFY_TOKEN'),
         'graph_version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
     ],
+    // YouTube Data API v3 for the comment auto-replies. Separate OAuth client from
+    // the Google login; the refresh token comes from the OAuth Playground with the
+    // youtube.force-ssl scope and does not expire while the app is "In production".
+    'youtube' => [
+        'client_id' => env('YOUTUBE_CLIENT_ID'),
+        'client_secret' => env('YOUTUBE_CLIENT_SECRET'),
+        'refresh_token' => env('YOUTUBE_REFRESH_TOKEN'),
+        // Safety cap per check: each reply costs 50 of the 10,000 daily quota units.
+        'max_replies_per_check' => (int) env('YOUTUBE_MAX_REPLIES_PER_CHECK', 20),
+    ],
 
 ];

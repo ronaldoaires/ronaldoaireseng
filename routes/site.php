@@ -11,6 +11,7 @@ use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
 use App\Http\Controllers\Site\ProductFeedbackController;
 use App\Http\Controllers\Site\SitemapController;
+use App\Http\Controllers\Site\YoutubeLinkController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
@@ -124,6 +125,12 @@ Route::get('/l/{token}', InstagramLinkController::class)
     ->where('token', '[A-Za-z0-9]{10}')
     ->middleware('throttle:60,1')
     ->name('instagram.link');
+
+// Tracked link posted in the YouTube automation replies.
+Route::get('/y/{token}', YoutubeLinkController::class)
+    ->where('token', '[A-Za-z0-9]{10}')
+    ->middleware('throttle:60,1')
+    ->name('youtube.link');
 
 Route::view('/termos-de-uso', 'site.legal.terms')->name('legal.terms');
 Route::view('/politica-de-privacidade', 'site.legal.privacy')->name('legal.privacy');

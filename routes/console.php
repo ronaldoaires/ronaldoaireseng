@@ -9,3 +9,6 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('accounts:purge')->dailyAt('03:00');
+
+// YouTube has no comment webhook, so new comments are read every few minutes.
+Schedule::command('youtube:check-comments')->everyFiveMinutes()->withoutOverlapping(10);
