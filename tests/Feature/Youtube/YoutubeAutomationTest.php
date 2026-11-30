@@ -43,3 +43,10 @@ it('only answers comments made after the automation is switched on', function ()
 
     expect($automation->fresh()->replies_since->toDateTimeString())->toBe('2026-11-30 08:00:00');
 });
+
+it('uses the typeable short link with its hint when a slug is set', function () {
+    $automation = YoutubeAutomation::factory()->make(['link_slug' => 'sapata', 'link_hint' => null]);
+
+    expect($automation->renderReply('Pronto, {usuario}! É só acessar: {link}', '@maria', null))
+        ->toBe('Pronto, @maria! É só acessar: localhost/y/sapata '.YoutubeAutomation::DEFAULT_LINK_HINT);
+});

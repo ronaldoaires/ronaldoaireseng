@@ -31,6 +31,9 @@ class YoutubeAutomation extends Model
     /** Placeholder replaced by the tracked link; added at the end when a reply has none. */
     public const LINK_PLACEHOLDER = '{link}';
 
+    /** Text placed after the short link when the automation does not set one. */
+    public const DEFAULT_LINK_HINT = '(copie e cole no navegador ou veja no meu perfil)';
+
     protected $fillable = [
         'name',
         'is_active',
@@ -40,6 +43,8 @@ class YoutubeAutomation extends Model
         'keywords',
         'match_type',
         'link_url',
+        'link_slug',
+        'link_hint',
         'replies',
     ];
 
@@ -131,14 +136,42 @@ class YoutubeAutomation extends Model
         return filled($this->link_url);
     }
 
+    public function hasShortLink(): bool
+    {
+        return $this->hasLink() && filled($this->link_slug);
+    }
+
     /**
-     * The short link of the site that counts the click, or the destination
-     * itself when there is no run yet (admin preview).
+     * Typeable link without "https://" (Shorts comments are not clickable),
+     * e.g. "ronaldoaires.eng.br/y/sapata".
+     */
+    public function shortLinkText(): ?string
+    {
+        if (! $this->hasShortLink()) {
+            return null;
+        }
+
+        return preg_replace('#^https?://(www\.)?#', '', route('youtube.link', ['token' => $this->link_slug]));
+    }
+
+    public function linkHint(): string
+    {
+        return filled($this->link_hint) ? $this->link_hint : self::DEFAULT_LINK_HINT;
+    }
+
+    /**
+     * The link that goes in the reply: the short link plus its hint when a
+     * slug is set, otherwise the per-person tracked link (or the destination
+     * itself when there is no run yet, in the admin preview).
      */
     public function trackedLinkUrl(?string $linkToken): ?string
     {
         if (! $this->hasLink()) {
             return null;
+        }
+
+        if ($this->hasShortLink()) {
+            return $this->shortLinkText().' '.$this->linkHint();
         }
 
         return $linkToken !== null ? route('youtube.link', ['token' => $linkToken]) : $this->link_url;
@@ -191,6 +224,13 @@ class YoutubeAutomation extends Model
     }
 
     // ─── Scopes ─────────────────────────────────────────────────────
+
+    public static function normalizeSlug(?string $slug): ?string
+    {
+        $slug = Str::slug((string) $slug);
+
+        return $slug !== '' ? $slug : null;
+    }
 
     public function scopeActive(Builder $query): Builder
     {

@@ -124,7 +124,8 @@ class YoutubeAutomationService
                 'author_channel_id' => $comment['author_channel_id'],
                 'author_name' => $comment['author_name'],
                 'comment_text' => Str::limit($comment['text'], 2000, ''),
-                'link_token' => $automation->hasLink() ? $this->newLinkToken() : null,
+                // A short link is shared by everyone, so only the per-person link needs a token.
+                'link_token' => $automation->hasLink() && ! $automation->hasShortLink() ? $this->newLinkToken() : null,
             ]);
         } catch (UniqueConstraintViolationException) {
             // An overlapping check got here first.

@@ -61,12 +61,14 @@ it('starts with the ten suggested replies and saves a snapshot of the video', fu
             'keywords' => [' link ', 'ebook', 'link'],
             'match_type' => YoutubeMatchType::Contains->value,
             'link_url' => 'https://ronaldoaires.eng.br/ebooks/concreto-armado-sem-misterio',
+            'link_slug' => 'Sapata Ebook',
         ])
         ->call('create')
         ->assertHasNoFormErrors();
 
     expect(YoutubeAutomation::sole())
         ->keywords->toBe(['link', 'ebook'])
+        ->link_slug->toBe('sapata-ebook')
         ->replies->toBe(YoutubeAutomationForm::DEFAULT_REPLIES)
         ->video_title->toBe('Sapata sem concreto magro')
         ->video_thumbnail_url->toBe('https://i.ytimg.com/vi/video000001/mqdefault.jpg')

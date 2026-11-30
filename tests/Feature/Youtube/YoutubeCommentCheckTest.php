@@ -98,6 +98,17 @@ it('replies to a new matching comment with the tracked link', function () {
         && $request['snippet']['textOriginal'] === $run->reply_text);
 });
 
+it('posts the short link without a per-person token when the automation has a slug', function () {
+    youtubeAutomation(['link_slug' => 'sapata', 'link_hint' => '(copie e cole no navegador)']);
+    fakeYoutubeApi([youtubeThread()]);
+
+    $this->artisan('youtube:check-comments')->assertSuccessful();
+
+    expect(YoutubeAutomationRun::sole())
+        ->link_token->toBeNull()
+        ->reply_text->toBe('@maria.obra, aqui está: localhost/y/sapata (copie e cole no navegador)');
+});
+
 it('ignores old, non matching, own and already answered comments', function () {
     youtubeAutomation();
     YoutubeAutomationRun::factory()->create([

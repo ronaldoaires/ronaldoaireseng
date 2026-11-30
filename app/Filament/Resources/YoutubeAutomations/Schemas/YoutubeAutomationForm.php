@@ -15,6 +15,7 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
@@ -131,6 +132,31 @@ class YoutubeAutomationForm
                         ->maxLength(1000)
                         ->live(onBlur: true),
 
+                    Grid::make(['default' => 1, 'md' => 2])
+                        ->visible(fn (Get $get) => filled($get('link_url')))
+                        ->components([
+                            TextInput::make('link_slug')
+                                ->label('Link curto (para Shorts)')
+                                ->prefix(fn () => preg_replace('#^https?://(www\.)?#', '', rtrim(url('/y'), '/')).'/')
+                                ->placeholder('sapata')
+                                ->helperText('Nos Shorts o YouTube não deixa clicar em links. Com um apelido, a resposta leva um link fácil de digitar. Em branco, vai o link com código, que é clicável em vídeos longos.')
+                                ->maxLength(40)
+                                ->regex('/^[A-Za-z0-9-]+$/')
+                                ->validationMessages(['regex' => 'Use só letras, números e hífen.'])
+                                ->unique(ignoreRecord: true)
+                                // "Sapata Ebook" becomes "sapata-ebook" as soon as the field loses focus.
+                                ->afterStateUpdated(fn (?string $state, Set $set) => $set('link_slug', YoutubeAutomation::normalizeSlug($state)))
+                                ->live(onBlur: true),
+
+                            TextInput::make('link_hint')
+                                ->label('Aviso depois do link curto')
+                                ->placeholder(YoutubeAutomation::DEFAULT_LINK_HINT)
+                                ->helperText('Em branco, usa o texto do exemplo.')
+                                ->maxLength(150)
+                                ->visible(fn (Get $get) => filled($get('link_slug')))
+                                ->live(onBlur: true),
+                        ]),
+
                     Repeater::make('replies')
                         ->label('Versões da resposta')
                         ->helperText('Uma é sorteada a cada vez, para o YouTube não tratar como spam. Use {usuario} para o nome da pessoa e {link} para o link (sem {link}, ele vai no fim).')
@@ -198,6 +224,8 @@ class YoutubeAutomationForm
     {
         $draft = new YoutubeAutomation([
             'link_url' => $get('link_url'),
+            'link_slug' => YoutubeAutomation::normalizeSlug($get('link_slug')),
+            'link_hint' => $get('link_hint'),
             'replies' => self::repeaterTexts($get('replies')),
         ]);
 
@@ -234,6 +262,12 @@ class YoutubeAutomationForm
     {
         $data['keywords'] = array_values(array_unique(array_filter(array_map('trim', $data['keywords'] ?? []))));
         $data['replies'] = self::repeaterTexts($data['replies'] ?? []);
+
+        // Hidden fields are not sent, so a removed link must also clear its short link.
+        if (blank($data['link_url'] ?? null)) {
+            $data['link_slug'] = null;
+            $data['link_hint'] = null;
+        }
 
         try {
             $video = app(YoutubeService::class)->findRecentVideo((string) $data['video_id']);

@@ -126,9 +126,9 @@ Route::get('/l/{token}', InstagramLinkController::class)
     ->middleware('throttle:60,1')
     ->name('instagram.link');
 
-// Tracked link posted in the YouTube automation replies.
+// Link posted in the YouTube automation replies: a reply token or an automation's short slug.
 Route::get('/y/{token}', YoutubeLinkController::class)
-    ->where('token', '[A-Za-z0-9]{10}')
+    ->where('token', '[A-Za-z0-9-]{2,40}')
     ->middleware('throttle:60,1')
     ->name('youtube.link');
 
