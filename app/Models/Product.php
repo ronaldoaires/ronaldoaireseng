@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
@@ -31,6 +32,7 @@ class Product extends Model
         'sales_video_url',
         'preview_pdf_path',
         'preview_images',
+        'sample_text',
         'sales_reasons',
         'sales_page',
         'price',
@@ -54,6 +56,7 @@ class Product extends Model
         'compare_at_price' => 'decimal:2',
         'highlights' => 'array',
         'preview_images' => 'array',
+        'sample_downloads' => 'integer',
         'sales_reasons' => 'array',
         'sales_page' => 'array',
         'specs' => 'array',
@@ -82,6 +85,28 @@ class Product extends Model
             }
 
             $product->files()->get()->each->delete();
+        });
+
+        // A sample PDF or page image replaced in the admin must not stay behind on the public disk.
+        static::updated(function (Product $product) {
+            $disk = Storage::disk('public');
+            $kept = array_filter([$product->preview_pdf_path, ...array_column($product->preview_images ?? [], 'path')]);
+
+            if ($product->wasChanged('preview_pdf_path')) {
+                $old = $product->getOriginal('preview_pdf_path');
+
+                if ($old && ! in_array($old, $kept, true)) {
+                    $disk->delete($old);
+                }
+            }
+
+            if ($product->wasChanged('preview_images')) {
+                foreach (array_column($product->getOriginal('preview_images') ?? [], 'path') as $old) {
+                    if ($old && ! in_array($old, $kept, true)) {
+                        $disk->delete($old);
+                    }
+                }
+            }
         });
     }
 
@@ -114,6 +139,60 @@ class Product extends Model
         return Attribute::make(get: fn () => $this->preview_pdf_path
             ? route('storage.serve', ['path' => $this->preview_pdf_path], false)
             : null);
+    }
+
+    /**
+     * Whether the free sample PDF is on the public disk and can be shared.
+     */
+    public function hasSample(): bool
+    {
+        return filled($this->preview_pdf_path) && Storage::disk('public')->exists($this->preview_pdf_path);
+    }
+
+    /**
+     * Shareable free-sample page, e.g. /ebooks/concreto-armado/amostra-gratis.
+     */
+    protected function sampleUrl(): Attribute
+    {
+        return Attribute::make(get: fn () => route('products.sample', [
+            'type' => $this->type->segment(),
+            'product' => $this->slug,
+        ]));
+    }
+
+    /**
+     * Direct download of the free sample PDF (counted in sample_downloads).
+     */
+    protected function sampleDownloadUrl(): Attribute
+    {
+        return Attribute::make(get: fn () => route('products.sample.download', [
+            'type' => $this->type->segment(),
+            'product' => $this->slug,
+        ]));
+    }
+
+    /**
+     * File name the visitor gets, e.g. concreto-armado-amostra-gratis.pdf.
+     */
+    public function sampleFileName(): string
+    {
+        return $this->slug.'-amostra-gratis.pdf';
+    }
+
+    /**
+     * Sample PDF size for the download button, e.g. "3,1 MB".
+     */
+    public function sampleSize(): ?string
+    {
+        if (! $this->hasSample()) {
+            return null;
+        }
+
+        $bytes = Storage::disk('public')->size($this->preview_pdf_path);
+
+        return $bytes >= 1_048_576
+            ? number_format($bytes / 1_048_576, 1, ',', '.').' MB'
+            : number_format(max(1, $bytes / 1024), 0, ',', '.').' KB';
     }
 
     protected function salesVideoEmbedUrl(): Attribute

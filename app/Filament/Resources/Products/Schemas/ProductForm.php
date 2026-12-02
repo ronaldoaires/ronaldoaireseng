@@ -4,15 +4,18 @@ namespace App\Filament\Resources\Products\Schemas;
 
 use App\Enums\ProductType;
 use App\Filament\Support\ContentEditor;
+use App\Models\Product;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class ProductForm
 {
@@ -88,18 +91,71 @@ class ProductForm
                         ->disk('public')
                         ->visibility('public')
                         ->storeFiles(false)
-                        ->getUploadedFileUsing(function (FileUpload $component, string $file, string|array|null $storedFileNames): ?array {
-                            $metadata = $component->getUploadedFile($file, $storedFileNames);
-
-                            if ($metadata === null) {
-                                return null;
-                            }
-
-                            $metadata['url'] = route('storage.serve', ['path' => $file], false);
-
-                            return $metadata;
-                        })
+                        ->getUploadedFileUsing(self::sameOriginFile(...))
                         ->helperText('PNG, JPG ou WebP, até 5 MB. Use a proporção de capa de livro (3:4), ex. 1200 × 1600 px.'),
+                ]),
+
+            Section::make('Amostra grátis')
+                ->description('PDF que qualquer pessoa baixa sem cadastro, pela página de vendas ou pelo link de divulgação. Troque o arquivo aqui sempre que a amostra mudar.')
+                ->collapsible()
+                ->components([
+                    TextEntry::make('sample_share_link')
+                        ->label('Link para divulgar')
+                        ->state(fn (?Product $record) => $record?->sample_url)
+                        ->url(fn (?Product $record) => $record?->sample_url, shouldOpenInNewTab: true)
+                        ->copyable()
+                        ->copyMessage('Link copiado')
+                        ->helperText(fn (?Product $record) => 'Página com a capa e o botão de download, boa para Instagram, WhatsApp e YouTube. Downloads até agora: '.($record?->sample_downloads ?? 0).'.')
+                        ->visible(fn (?Product $record) => (bool) $record?->hasSample()),
+
+                    FileUpload::make('preview_pdf_path')
+                        ->label('PDF da amostra')
+                        ->acceptedFileTypes(['application/pdf'])
+                        ->maxSize(30720)
+                        ->disk('public')
+                        ->directory('products/previews')
+                        ->visibility('public')
+                        ->getUploadedFileNameForStorageUsing(fn (Get $get) => (Str::slug((string) $get('title')) ?: 'produto').'-amostra-'.now()->format('YmdHis').'.pdf')
+                        ->getUploadedFileUsing(self::sameOriginFile(...))
+                        ->downloadable()
+                        ->helperText('PDF até 30 MB. Ao salvar com um arquivo novo, o anterior é apagado e o link continua o mesmo.'),
+
+                    Textarea::make('sample_text')
+                        ->label('Texto da página de divulgação')
+                        ->placeholder('Ex: Baixe grátis 30 páginas do livro e veja como as normas viram respostas simples para a obra.')
+                        ->maxLength(400)
+                        ->rows(2)
+                        ->helperText('Opcional. Aparece abaixo do título e na prévia do link nas redes sociais.'),
+
+                    Repeater::make('preview_images')
+                        ->label('Páginas em imagem')
+                        ->helperText('Aparecem no carrossel da página de vendas; as 6 primeiras também na página de divulgação. Use JPG das páginas, em pé (ex.: 1061 × 1500 px).')
+                        ->schema([
+                            FileUpload::make('path')
+                                ->label('Imagem')
+                                ->image()
+                                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                                ->maxSize(2048)
+                                ->disk('public')
+                                ->directory('products/previews')
+                                ->visibility('public')
+                                ->getUploadedFileUsing(self::sameOriginFile(...))
+                                ->required(),
+
+                            TextInput::make('alt')
+                                ->label('Descrição da página')
+                                ->placeholder('Ex: Página do ebook: cobrimento da armadura')
+                                ->helperText('Para quem usa leitor de tela e para o Google.')
+                                ->required()
+                                ->maxLength(150),
+                        ])
+                        ->columns(2)
+                        ->itemLabel(fn (array $state) => $state['alt'] ?? null)
+                        ->addActionLabel('Adicionar página')
+                        ->reorderable()
+                        ->collapsible()
+                        ->collapsed()
+                        ->defaultItems(0),
                 ]),
 
             Section::make('Página de vendas')
@@ -246,5 +302,24 @@ class ProductForm
                         ->helperText('Menor aparece primeiro.'),
                 ]),
         ]);
+    }
+
+    /**
+     * Existing file preview loaded through /media, so it works whatever APP_URL is.
+     *
+     * @param  string|array<int, string>|null  $storedFileNames
+     * @return array<string, mixed>|null
+     */
+    private static function sameOriginFile(FileUpload $component, string $file, string|array|null $storedFileNames): ?array
+    {
+        $metadata = $component->getUploadedFile($file, $storedFileNames);
+
+        if ($metadata === null) {
+            return null;
+        }
+
+        $metadata['url'] = route('storage.serve', ['path' => $file], false);
+
+        return $metadata;
     }
 }

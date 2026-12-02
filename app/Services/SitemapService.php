@@ -29,7 +29,7 @@ class SitemapService
 
         $entries[] = ['loc' => route('legal.license'), 'lastmod' => null];
 
-        $products = Product::published()->get(['id', 'type', 'slug', 'updated_at', 'has_reader']);
+        $products = Product::published()->get(['id', 'type', 'slug', 'updated_at', 'has_reader', 'preview_pdf_path']);
 
         foreach (ProductType::cases() as $type) {
             $ofType = $products->filter(fn (Product $product) => $product->type === $type);
@@ -39,7 +39,7 @@ class SitemapService
             }
 
             $entries[] = [
-                'loc'     => route('products.index', ['type' => $type->segment()]),
+                'loc' => route('products.index', ['type' => $type->segment()]),
                 'lastmod' => $this->iso($ofType->max('updated_at')),
             ];
         }
@@ -52,14 +52,21 @@ class SitemapService
 
         foreach ($products as $product) {
             $entries[] = [
-                'loc'     => $product->url,
+                'loc' => $product->url,
                 'lastmod' => $this->iso($product->updated_at),
             ];
 
+            if ($product->hasSample()) {
+                $entries[] = [
+                    'loc' => $product->sample_url,
+                    'lastmod' => $this->iso($product->updated_at),
+                ];
+            }
+
             foreach ($previews->get($product->id, []) as $chapter) {
                 $entries[] = [
-                    'loc'     => route('products.preview', [
-                        'type'    => $product->type->segment(),
+                    'loc' => route('products.preview', [
+                        'type' => $product->type->segment(),
                         'product' => $product->slug,
                         'chapter' => $chapter->slug,
                     ]),
@@ -89,7 +96,7 @@ class SitemapService
         }
 
         $entries = [[
-            'loc'     => route('services.index'),
+            'loc' => route('services.index'),
             'lastmod' => $this->iso($services->max('updated_at')),
         ]];
 
@@ -98,7 +105,7 @@ class SitemapService
 
             if ($inArea->isNotEmpty()) {
                 $entries[] = [
-                    'loc'     => route('services.area', ['area' => $area->slug()]),
+                    'loc' => route('services.area', ['area' => $area->slug()]),
                     'lastmod' => $this->iso($inArea->max('updated_at')),
                 ];
             }
@@ -106,7 +113,7 @@ class SitemapService
 
         foreach ($services as $service) {
             $entries[] = [
-                'loc'     => route('services.show', ['area' => $service->area->slug(), 'service' => $service->slug]),
+                'loc' => route('services.show', ['area' => $service->area->slug(), 'service' => $service->slug]),
                 'lastmod' => $this->iso($service->updated_at),
             ];
         }
@@ -118,13 +125,13 @@ class SitemapService
 
         if ($projects->isNotEmpty()) {
             $entries[] = [
-                'loc'     => route('portfolio.index'),
+                'loc' => route('portfolio.index'),
                 'lastmod' => $this->iso($projects->max('updated_at')),
             ];
 
             foreach ($projects as $project) {
                 $entries[] = [
-                    'loc'     => route('portfolio.show', ['project' => $project->slug]),
+                    'loc' => route('portfolio.show', ['project' => $project->slug]),
                     'lastmod' => $this->iso($project->updated_at),
                 ];
             }

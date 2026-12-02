@@ -2,6 +2,7 @@
 
 use App\Enums\ProductType;
 use App\Models\ProductChapter;
+use Illuminate\Support\Facades\Storage;
 
 it('lists published products under their own prefix', function () {
     makeProduct(['title' => 'Concreto Armado na Prática', 'slug' => 'concreto-armado']);
@@ -91,6 +92,32 @@ it('shows a real PDF preview and only embeds supported sales video links', funct
     $product->update(['sales_video_url' => 'https://example.com/abcdefghijk']);
 
     $this->get($product->url)->assertOk()->assertDontSee('https://example.com/abcdefghijk');
+});
+
+it('shares the free sample PDF on its own page and counts each download', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('products/previews/amostra.pdf', '%PDF-1.4 amostra');
+    $product = makeProduct(['slug' => 'concreto-armado', 'preview_pdf_path' => 'products/previews/amostra.pdf']);
+
+    $this->get($product->url)->assertOk()->assertSee($product->sample_download_url, false);
+
+    $this->get('/ebooks/concreto-armado/amostra-gratis')
+        ->assertOk()
+        ->assertSee('Baixar amostra grátis')
+        ->assertSee($product->sample_download_url, false)
+        ->assertSee(route('checkout.show', ['product' => 'concreto-armado']), false);
+
+    $this->get('/ebooks/concreto-armado/amostra-gratis/baixar')->assertDownload('concreto-armado-amostra-gratis.pdf');
+
+    expect($product->refresh()->sample_downloads)->toBe(1);
+});
+
+it('has no sample page while the product has no sample PDF', function () {
+    $product = makeProduct(['slug' => 'concreto-armado']);
+
+    $this->get('/ebooks/concreto-armado/amostra-gratis')->assertNotFound();
+    $this->get('/ebooks/concreto-armado/amostra-gratis/baixar')->assertNotFound();
+    $this->get($product->url)->assertOk()->assertDontSee('amostra-gratis', false);
 });
 
 it('redirects a product opened under the wrong prefix to its canonical URL', function () {

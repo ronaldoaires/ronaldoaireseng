@@ -6,6 +6,7 @@ use App\Filament\Resources\Purchases\Pages\ManagePurchases;
 use App\Models\Product;
 use App\Models\User;
 use Filament\Forms\Components\FileUpload;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -77,6 +78,30 @@ it('requires a headline when the long sales page is enabled', function () {
         ->fillForm(['sales_page.enabled' => true, 'sales_page.headline' => ''])
         ->call('save')
         ->assertHasFormErrors(['sales_page.headline' => 'required']);
+});
+
+it('replaces the free sample PDF from the product form and removes the old file', function () {
+    Storage::fake('public');
+    $old = 'products/previews/amostra-antiga.pdf';
+    Storage::disk('public')->put($old, '%PDF-1.4 antiga');
+    $product = makeProduct(['slug' => 'concreto-armado', 'preview_pdf_path' => $old]);
+
+    Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+        ->assertSee($product->sample_url)
+        ->fillForm(['preview_pdf_path' => null])
+        ->fillForm([
+            'preview_pdf_path' => [UploadedFile::fake()->create('amostra.pdf', 200, 'application/pdf')],
+            'sample_text' => 'Baixe grátis 30 páginas do livro.',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $product->refresh();
+
+    expect($product->preview_pdf_path)->not->toBe($old)->toStartWith('products/previews/')->toEndWith('.pdf')
+        ->and($product->sample_text)->toBe('Baixe grátis 30 páginas do livro.');
+    Storage::disk('public')->assertExists($product->preview_pdf_path);
+    Storage::disk('public')->assertMissing($old);
 });
 
 it('grants a product to a user from the sales page', function () {

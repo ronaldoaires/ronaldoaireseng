@@ -49,6 +49,13 @@ class ProductsTable
                     ->sortable()
                     ->visibleFrom('md'),
 
+                TextColumn::make('sample_downloads')
+                    ->label('Amostras baixadas')
+                    ->numeric()
+                    ->sortable()
+                    ->toggleable()
+                    ->visibleFrom('lg'),
+
                 TextColumn::make('files_count')
                     ->label('Arquivos')
                     ->counts('files')
@@ -60,7 +67,7 @@ class ProductsTable
                     // The toggle writes straight to the record, so the policy must be checked by hand.
                     ->disabled(fn (Product $record) => $record->trashed() || ! auth()->user()->can('update', $record))
                     ->afterStateUpdated(fn (Product $record, bool $state) => Notification::make()
-                        ->title($record->title . ($state ? ' publicado' : ' despublicado'))
+                        ->title($record->title.($state ? ' publicado' : ' despublicado'))
                         ->success()
                         ->send()),
             ])
@@ -73,7 +80,7 @@ class ProductsTable
                 EditAction::make()
                     ->iconButton()
                     ->size(Size::Large)
-                    ->tooltip(fn (Product $record) => 'Editar ' . $record->title),
+                    ->tooltip(fn (Product $record) => 'Editar '.$record->title),
             ])
             ->defaultSort('sort_order');
     }

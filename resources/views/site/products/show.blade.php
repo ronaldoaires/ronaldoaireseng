@@ -12,6 +12,8 @@
     $salesCta = $sales['cta'] ?? null ?: null;
     $salesPriceNote = $sales['price_note'] ?? null ?: null;
     $checkoutUrl = route('checkout.show', ['product' => $product->slug]);
+    // Free sample PDF (Produtos → Amostra grátis): anyone can download it.
+    $sampleSize = $product->sampleSize();
 @endphp
 
 <x-layouts.site
@@ -99,8 +101,8 @@
 
                 @if ($product->preview_pdf_url)
                     <a href="#amostra" class="mt-6 inline-flex min-h-12 items-center gap-2 rounded-control border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:bg-primary-soft hover:text-primary">
-                        @svg('heroicon-o-book-open', 'size-5')
-                        Ver amostra do ebook
+                        @svg($sampleSize ? 'heroicon-o-arrow-down-tray' : 'heroicon-o-book-open', 'size-5')
+                        {{ $sampleSize ? 'Baixe uma amostra grátis' : 'Ver amostra do ebook' }}
                     </a>
                 @endif
             </div>
@@ -145,10 +147,19 @@
                         <h2 id="sample-heading" class="mt-2 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">Veja o livro por dentro</h2>
                         <p class="mt-2 text-muted">Páginas selecionadas do próprio material, para você avaliar a linguagem, as ilustrações e o nível de detalhe antes de comprar.</p>
                     </div>
-                    <button type="button" data-modal-open="{{ $previewPdfModalId }}" aria-haspopup="dialog" aria-controls="{{ $previewPdfModalId }}" class="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-4 text-sm font-semibold text-ink hover:bg-primary-soft">
-                        @svg('heroicon-o-book-open', 'size-4')
-                        Ler prévia completa
-                    </button>
+                    <div class="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
+                        @if ($sampleSize)
+                            <x-ui.button :href="$product->sample_download_url" variant="gradient" size="lg" rel="nofollow" class="w-full sm:w-auto">
+                                @svg('heroicon-o-arrow-down-tray', 'size-5')
+                                Baixar amostra grátis
+                            </x-ui.button>
+                            <p class="text-center text-xs text-muted sm:text-right">PDF · {{ $sampleSize }} · sem cadastro</p>
+                        @endif
+                        <button type="button" data-modal-open="{{ $previewPdfModalId }}" aria-haspopup="dialog" aria-controls="{{ $previewPdfModalId }}" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line px-4 text-sm font-semibold text-ink hover:bg-primary-soft">
+                            @svg('heroicon-o-book-open', 'size-4')
+                            Ler prévia aqui
+                        </button>
+                    </div>
                 </div>
                 @if (filled($product->preview_images))
                     <div class="swiper overflow-hidden" data-carousel data-carousel-finite data-carousel-shuffle aria-label="Páginas selecionadas do material">
@@ -164,8 +175,7 @@
                             @endforeach
                         </ul>
                     </div>
-                    <div class="mt-5 flex items-center justify-between gap-4">
-                        <p class="text-sm text-muted">Arraste ou use as setas para ver as {{ count($product->preview_images) }} páginas.</p>
+                    <div class="mt-5 flex items-center justify-end gap-4">
                         <div class="flex gap-2">
                             <button type="button" data-carousel-prev aria-label="Página anterior" class="flex size-11 items-center justify-center rounded-full border border-line text-ink hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary [&.is-disabled]:pointer-events-none [&.is-disabled]:opacity-35">@svg('heroicon-o-arrow-left', 'size-5')</button>
                             <button type="button" data-carousel-next aria-label="Próxima página" class="flex size-11 items-center justify-center rounded-full border border-line text-ink hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-primary [&.is-disabled]:pointer-events-none [&.is-disabled]:opacity-35">@svg('heroicon-o-arrow-right', 'size-5')</button>
@@ -180,7 +190,7 @@
                     @if (filled($product->preview_images))
                         <p class="text-sm text-muted">Leia aqui as {{ count($product->preview_images) }} páginas selecionadas do PDF.</p>
                     @endif
-                    <a href="{{ $product->preview_pdf_url }}" download class="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline">@svg('heroicon-o-arrow-down-tray', 'size-4') Baixar PDF da amostra</a>
+                    <a href="{{ $sampleSize ? $product->sample_download_url : $product->preview_pdf_url }}" rel="nofollow" download class="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary underline">@svg('heroicon-o-arrow-down-tray', 'size-4') Baixar PDF da amostra</a>
                 </div>
                 @if (filled($product->preview_images))
                     <ol class="mx-auto max-w-3xl space-y-8 p-4 sm:p-6">

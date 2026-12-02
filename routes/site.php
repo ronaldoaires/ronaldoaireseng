@@ -10,6 +10,7 @@ use App\Http\Controllers\Site\MercadoPagoWebhookController;
 use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
 use App\Http\Controllers\Site\ProductFeedbackController;
+use App\Http\Controllers\Site\ProductSampleController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\YoutubeLinkController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -40,6 +41,16 @@ Route::get('/{type}/{product:slug}/amostra/{chapter:slug}', [ProductController::
     ->where('type', $types)
     ->scopeBindings()
     ->name('products.preview');
+
+// Free sample PDF: a page to share on social media and the download itself (public, no account).
+Route::get('/{type}/{product:slug}/amostra-gratis', [ProductSampleController::class, 'show'])
+    ->where('type', $types)
+    ->name('products.sample');
+
+Route::get('/{type}/{product:slug}/amostra-gratis/baixar', [ProductSampleController::class, 'download'])
+    ->where('type', $types)
+    ->middleware('throttle:20,1')
+    ->name('products.sample.download');
 
 // Logged-in, verified users only.
 Route::middleware(['auth', 'verified'])->group(function () use ($types) {
