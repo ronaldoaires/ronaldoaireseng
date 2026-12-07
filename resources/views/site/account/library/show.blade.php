@@ -43,6 +43,55 @@
             </section>
         @endif
 
+        @if ($purchase->license_key)
+            <section class="rounded-card bg-surface p-6 shadow-card" aria-labelledby="license-heading">
+                <h2 id="license-heading" class="text-lg font-semibold text-ink">Chave de ativação</h2>
+                <p class="mt-1 text-sm text-muted">Na primeira vez que abrir a planilha, escolha "Já comprei" e cole esta chave.</p>
+
+                <p class="mt-4 select-all rounded-control border border-line bg-canvas px-4 py-3 text-center font-mono text-lg font-semibold tracking-wider text-ink">{{ $purchase->license_key }}</p>
+
+                @if (session('license_status'))
+                    <x-ui.alert tone="success" icon="check-circle" class="mt-4" role="status">
+                        {{ session('license_status') }}
+                    </x-ui.alert>
+                @endif
+
+                <h3 class="mt-6 text-sm font-semibold text-ink">
+                    Computadores ativados ({{ $activations->count() }} de {{ config('licenses.max_activations') }})
+                </h3>
+
+                @if ($activations->isEmpty())
+                    <p class="mt-2 text-sm text-muted">Nenhum ainda.</p>
+                @else
+                    <ul class="mt-3 space-y-3">
+                        @foreach ($activations as $activation)
+                            <li class="flex flex-col gap-3 rounded-control border border-line p-4 sm:flex-row sm:items-center">
+                                <span class="flex size-11 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
+                                    @svg('heroicon-o-computer-desktop', 'size-6')
+                                </span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-medium text-ink">{{ $activation->displayName() }}</span>
+                                    <span class="block text-xs text-subtle">
+                                        Ativado em {{ $activation->activated_at->format('d/m/Y') }} · usado em {{ $activation->last_seen_at->format('d/m/Y') }}
+                                    </span>
+                                </span>
+                                <form method="POST" action="{{ route('account.library.activations.destroy', ['product' => $product->slug, 'activation' => $activation->id]) }}"
+                                      onsubmit="return confirm('Liberar este computador? A planilha nele volta a pedir a chave.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <x-ui.button variant="outline" class="w-full sm:w-auto">Liberar</x-ui.button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                <p class="mt-4 text-xs text-subtle">
+                    Trocou de computador ou formatou? Libere o antigo aqui e ative no novo com a mesma chave.
+                </p>
+            </section>
+        @endif
+
         <section class="rounded-card bg-surface p-6 shadow-card" aria-labelledby="files-heading">
             <h2 id="files-heading" class="text-lg font-semibold text-ink">Arquivos</h2>
 

@@ -37,10 +37,16 @@ class LibraryController extends Controller
             ->groupBy('product_file_id')
             ->pluck('last_at', 'product_file_id');
 
+        // Spreadsheets: computers the key is active on, so the buyer can free one.
+        $activations = $purchase->license_key
+            ? $purchase->licenseActivations()->active()->oldest('activated_at')->get()
+            : collect();
+
         return view('site.account.library.show', [
-            'product'       => $product,
-            'purchase'      => $purchase,
+            'product' => $product,
+            'purchase' => $purchase,
             'lastDownloads' => $lastDownloads,
+            'activations' => $activations,
         ]);
     }
 

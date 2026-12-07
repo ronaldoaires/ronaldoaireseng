@@ -16,6 +16,14 @@
 
                 <h1 class="mt-4 text-2xl font-semibold">{{ (float) $purchase->amount > 0 ? 'Pagamento confirmado!' : 'Pronto!' }}</h1>
 
+                @if ($purchase->license_key)
+                    <div class="mt-6 rounded-control border border-line bg-canvas p-4 text-left">
+                        <p class="text-sm font-semibold text-ink">Sua chave de ativação</p>
+                        <p class="mt-2 select-all text-center font-mono text-lg font-semibold tracking-wider text-ink">{{ $purchase->license_key }}</p>
+                        <p class="mt-2 text-xs text-subtle">Abra a planilha, escolha "Já comprei" e cole a chave. Vale para {{ config('licenses.max_activations') }} computadores.</p>
+                    </div>
+                @endif
+
                 @if ($files->isNotEmpty())
                     <p class="mt-3 text-sm text-muted">Toque no botão para baixar.</p>
 

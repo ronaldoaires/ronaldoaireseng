@@ -7,6 +7,7 @@ use App\Http\Controllers\Account\DashboardController;
 use App\Http\Controllers\Account\EmailController;
 use App\Http\Controllers\Account\FileDownloadController;
 use App\Http\Controllers\Account\LibraryController;
+use App\Http\Controllers\Account\LicenseActivationController;
 use App\Http\Controllers\Account\PasswordController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\PurchaseController;
@@ -31,6 +32,13 @@ Route::get('/biblioteca/{product:slug}/ler/{chapter:slug?}', ReaderController::c
 Route::get('/biblioteca/{product:slug}/pdf', BookPdfController::class)
     ->withTrashed()
     ->name('reader.pdf');
+
+// Spreadsheet key: frees a computer so the key can be activated on another one.
+Route::delete('/biblioteca/{product:slug}/computadores/{activation}', [LicenseActivationController::class, 'destroy'])
+    ->withTrashed()
+    ->whereNumber('activation')
+    ->middleware('throttle:10,1')
+    ->name('library.activations.destroy');
 
 Route::get('/arquivos/{file}/baixar', FileDownloadController::class)
     ->whereNumber('file')

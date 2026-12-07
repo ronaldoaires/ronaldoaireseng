@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Purchases\Tables;
 
 use App\Filament\Resources\Products\ProductResource;
+use App\Models\LicenseActivation;
 use App\Models\Purchase;
+use App\Services\LicenseService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
@@ -18,7 +20,9 @@ class PurchasesTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with(['user', 'product']))
+            ->modifyQueryUsing(fn ($query) => $query
+                ->with(['user', 'product'])
+                ->withCount(['licenseActivations as active_activations_count' => fn ($query) => $query->active()]))
             ->columns([
                 TextColumn::make('paid_at')
                     ->label('Data')
@@ -76,6 +80,18 @@ class PurchasesTable
                     ->description(fn (Purchase $record) => $record->notes)
                     ->visibleFrom('md'),
 
+                // Spreadsheets only: the key the buyer types in the workbook.
+                TextColumn::make('license_key')
+                    ->label('Chave da planilha')
+                    ->fontFamily('mono')
+                    ->copyable()
+                    ->placeholder('—')
+                    ->description(fn (Purchase $record) => $record->license_key
+                        ? $record->active_activations_count.' de '.config('licenses.max_activations').' computadores'
+                        : null)
+                    ->searchable()
+                    ->toggleable(),
+
                 TextColumn::make('payment_id')
                     ->label('ID no Mercado Pago')
                     ->searchable()
@@ -118,6 +134,26 @@ class PurchasesTable
                     ->tooltip(fn (Purchase $record) => 'Abrir '.$record->product?->title)
                     ->visible(fn (Purchase $record) => $record->product !== null)
                     ->url(fn (Purchase $record) => ProductResource::getUrl('edit', ['record' => $record->product])),
+
+                // Support: a buyer who lost the computer and cannot open "Minha conta".
+                Action::make('releaseComputers')
+                    ->icon('heroicon-o-computer-desktop')
+                    ->iconButton()
+                    ->size(Size::Large)
+                    ->tooltip('Liberar os computadores desta chave')
+                    ->visible(fn (Purchase $record) => $record->active_activations_count > 0)
+                    ->authorize('update')
+                    ->requiresConfirmation()
+                    ->modalHeading('Liberar os computadores desta chave?')
+                    ->modalDescription(fn (Purchase $record) => 'Ativa em: '.$record->licenseActivations()->active()->get()
+                        ->map(fn (LicenseActivation $activation) => $activation->displayName().' (usado em '.$activation->last_seen_at->format('d/m/Y').')')
+                        ->join(', ').'. A planilha nesses computadores volta a pedir a chave.')
+                    ->action(function (Purchase $record) {
+                        $licenses = app(LicenseService::class);
+                        $record->licenseActivations()->active()->get()->each(fn (LicenseActivation $activation) => $licenses->release($activation));
+
+                        Notification::make()->title('Computadores liberados')->success()->send();
+                    }),
 
                 // Only access granted in the panel can be taken back here; paid
                 // purchases follow Mercado Pago (refunds arrive by webhook).

@@ -6,6 +6,7 @@ use App\Http\Controllers\Site\CheckoutController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InstagramLinkController;
 use App\Http\Controllers\Site\InstagramWebhookController;
+use App\Http\Controllers\Site\LicenseController;
 use App\Http\Controllers\Site\MercadoPagoWebhookController;
 use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
@@ -120,6 +121,18 @@ Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
     ->withoutMiddleware([PreventRequestForgery::class])
     ->middleware('throttle:120,1')
     ->name('webhooks.mercadopago');
+
+// Called by the paid spreadsheets (free trial, activation, periodic check). No session and
+// no CSRF token: the answers are signed and only ever unlock the computer that asked.
+Route::prefix('api/licencas')
+    ->withoutMiddleware([PreventRequestForgery::class])
+    ->middleware('throttle:30,1')
+    ->name('licenses.')
+    ->group(function () {
+        Route::post('/teste', [LicenseController::class, 'trial'])->name('trial');
+        Route::post('/ativar', [LicenseController::class, 'activate'])->name('activate');
+        Route::post('/conferir', [LicenseController::class, 'check'])->name('check');
+    });
 
 // Called by Meta's servers: no session and no CSRF token. The X-Hub-Signature-256 header is the protection.
 Route::get('/webhooks/instagram', [InstagramWebhookController::class, 'verify'])

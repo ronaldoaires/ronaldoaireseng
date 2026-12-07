@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\ProductType;
+use App\Services\LicenseService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -62,6 +65,14 @@ class Purchase extends Model
         static::creating(function (Purchase $purchase) {
             $purchase->uuid ??= (string) Str::uuid();
         });
+
+        // A paid spreadsheet gets its license key, however it was paid or granted.
+        // The key stays after a refund: the license API answers "revoked" instead.
+        static::saving(function (Purchase $purchase) {
+            if ($purchase->license_key === null && $purchase->isPaid() && $purchase->needsLicenseKey()) {
+                $purchase->license_key = LicenseService::newKey();
+            }
+        });
     }
 
     public function user(): BelongsTo
@@ -73,6 +84,19 @@ class Purchase extends Model
     {
         // A product taken off the store stays in the buyer's library.
         return $this->belongsTo(Product::class)->withTrashed();
+    }
+
+    public function licenseActivations(): HasMany
+    {
+        return $this->hasMany(LicenseActivation::class);
+    }
+
+    /**
+     * Spreadsheets run only after the workbook is activated with a key.
+     */
+    public function needsLicenseKey(): bool
+    {
+        return $this->product?->type === ProductType::Spreadsheet;
     }
 
     public function lastChapter(): BelongsTo
