@@ -89,6 +89,8 @@
                 <p class="mt-4 text-xs text-subtle">
                     Trocou de computador ou formatou? Libere o antigo aqui e ative no novo com a mesma chave.
                 </p>
+
+                <x-site.unblock-macros class="mt-4" />
             </section>
         @endif
 

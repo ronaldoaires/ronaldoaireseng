@@ -12,6 +12,7 @@ use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
 use App\Http\Controllers\Site\ProductFeedbackController;
 use App\Http\Controllers\Site\ProductSampleController;
+use App\Http\Controllers\Site\ProductTrialController;
 use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\YoutubeLinkController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -52,6 +53,16 @@ Route::get('/{type}/{product:slug}/amostra-gratis/baixar', [ProductSampleControl
     ->where('type', $types)
     ->middleware('throttle:20,1')
     ->name('products.sample.download');
+
+// Free trial of a spreadsheet: a page to share and the download of the workbook (public, no account).
+Route::get('/{type}/{product:slug}/teste-gratis', [ProductTrialController::class, 'show'])
+    ->where('type', $types)
+    ->name('products.trial');
+
+Route::get('/{type}/{product:slug}/teste-gratis/baixar', [ProductTrialController::class, 'download'])
+    ->where('type', $types)
+    ->middleware('throttle:20,1')
+    ->name('products.trial.download');
 
 // Logged-in, verified users only.
 Route::middleware(['auth', 'verified'])->group(function () use ($types) {

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Http\Controllers\Site\AccessLinkController;
 use App\Models\Product;
+use App\Models\Purchase;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -33,9 +34,31 @@ class AccessLinkNotification extends Notification
                 ->line('Recebemos um pedido de acesso às suas compras.');
         }
 
+        // Spreadsheets: the key and the macro unblock step, so the buyer can start from the e-mail alone.
+        $licenseKey = $this->licenseKeyFor($notifiable);
+
+        if ($licenseKey) {
+            $message->line('**Sua chave de ativação: '.$licenseKey.'**')
+                ->line('Na primeira vez que abrir a planilha, escolha "Já comprei" e cole a chave. Ela vale para '.config('licenses.max_activations').' computadores.')
+                ->line('Antes de abrir, libere as macros: clique com o botão direito no arquivo baixado, Propriedades, marque Desbloquear e clique em OK.');
+        }
+
         return $message
             ->action('Abrir minha biblioteca', AccessLinkController::linkFor($notifiable))
             ->line('O botão entra na sua conta sem senha e vale por '.AccessLinkController::VALID_DAYS.' dias. Depois disso, peça um novo link no site.')
             ->line('Não compartilhe este e-mail: quem tiver o link entra na sua conta.');
+    }
+
+    private function licenseKeyFor(object $notifiable): ?string
+    {
+        if (! $this->product || ! isset($notifiable->id)) {
+            return null;
+        }
+
+        return Purchase::query()
+            ->paid()
+            ->where('user_id', $notifiable->id)
+            ->where('product_id', $this->product->id)
+            ->value('license_key');
     }
 }

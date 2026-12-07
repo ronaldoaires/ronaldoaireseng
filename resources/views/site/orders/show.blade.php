@@ -22,6 +22,8 @@
                         <p class="mt-2 select-all text-center font-mono text-lg font-semibold tracking-wider text-ink">{{ $purchase->license_key }}</p>
                         <p class="mt-2 text-xs text-subtle">Abra a planilha, escolha "Já comprei" e cole a chave. Vale para {{ config('licenses.max_activations') }} computadores.</p>
                     </div>
+
+                    <x-site.unblock-macros class="mt-4" />
                 @endif
 
                 @if ($files->isNotEmpty())

@@ -56,6 +56,13 @@ class SitemapService
                 'lastmod' => $this->iso($product->updated_at),
             ];
 
+            if ($product->hasTrial()) {
+                $entries[] = [
+                    'loc' => $product->trial_url,
+                    'lastmod' => $this->iso($product->updated_at),
+                ];
+            }
+
             if ($product->hasSample()) {
                 $entries[] = [
                     'loc' => $product->sample_url,

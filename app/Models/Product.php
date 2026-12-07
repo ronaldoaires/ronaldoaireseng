@@ -57,6 +57,7 @@ class Product extends Model
         'highlights' => 'array',
         'preview_images' => 'array',
         'sample_downloads' => 'integer',
+        'trial_downloads' => 'integer',
         'sales_reasons' => 'array',
         'sales_page' => 'array',
         'specs' => 'array',
@@ -177,6 +178,67 @@ class Product extends Model
     public function sampleFileName(): string
     {
         return $this->slug.'-amostra-gratis.pdf';
+    }
+
+    /**
+     * Spreadsheet file anyone may download to try it: the same workbook the buyer
+     * gets (first spreadsheet in Arquivos), locked until a trial or a key unlocks it.
+     */
+    public function trialFile(): ?ProductFile
+    {
+        if ($this->type !== ProductType::Spreadsheet) {
+            return null;
+        }
+
+        return $this->files
+            ->sortBy('sort_order')
+            ->first(fn (ProductFile $file) => in_array($file->extension(), ['xlsm', 'xlsx', 'xls'], true)
+                && Storage::disk($file->disk)->exists($file->path));
+    }
+
+    public function hasTrial(): bool
+    {
+        return $this->trialFile() !== null;
+    }
+
+    /**
+     * Shareable free-trial page, e.g. /planilhas/armei-vigas/teste-gratis.
+     */
+    protected function trialUrl(): Attribute
+    {
+        return Attribute::make(get: fn () => route('products.trial', [
+            'type' => $this->type->segment(),
+            'product' => $this->slug,
+        ]));
+    }
+
+    /**
+     * Direct download of the trial workbook (counted in trial_downloads).
+     */
+    protected function trialDownloadUrl(): Attribute
+    {
+        return Attribute::make(get: fn () => route('products.trial.download', [
+            'type' => $this->type->segment(),
+            'product' => $this->slug,
+        ]));
+    }
+
+    /**
+     * Trial file size for the download button, e.g. "480 KB".
+     */
+    public function trialSize(): ?string
+    {
+        $file = $this->trialFile();
+
+        if (! $file) {
+            return null;
+        }
+
+        $bytes = $file->size_bytes ?: Storage::disk($file->disk)->size($file->path);
+
+        return $bytes >= 1_048_576
+            ? number_format($bytes / 1_048_576, 1, ',', '.').' MB'
+            : number_format(max(1, $bytes / 1024), 0, ',', '.').' KB';
     }
 
     /**

@@ -99,6 +99,13 @@
                     </a>
                 @endif
 
+                @if ($product->hasTrial())
+                    <a href="{{ $product->trial_url }}" class="mt-6 inline-flex min-h-12 items-center gap-2 rounded-control border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:bg-primary-soft hover:text-primary">
+                        @svg('heroicon-o-arrow-down-tray', 'size-5')
+                        Baixar grátis e testar {{ config('licenses.trial_days') }} dias
+                    </a>
+                @endif
+
                 @if ($product->preview_pdf_url)
                     <a href="#amostra" class="mt-6 inline-flex min-h-12 items-center gap-2 rounded-control border border-line bg-white px-4 text-sm font-semibold text-ink transition hover:bg-primary-soft hover:text-primary">
                         @svg($sampleSize ? 'heroicon-o-arrow-down-tray' : 'heroicon-o-book-open', 'size-5')

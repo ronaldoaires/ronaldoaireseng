@@ -95,6 +95,21 @@ class ProductForm
                         ->helperText('PNG, JPG ou WebP, até 5 MB. Use a proporção de capa de livro (3:4), ex. 1200 × 1600 px.'),
                 ]),
 
+            // Spreadsheets: the trial serves the same workbook as the paid download (tab Arquivos).
+            Section::make('Teste grátis')
+                ->description('Qualquer pessoa baixa a planilha completa sem cadastro e testa por '.config('licenses.trial_days').' dias. O arquivo é o mesmo da aba Arquivos: troque lá e o teste já usa a versão nova.')
+                ->collapsible()
+                ->visible(fn (?Product $record) => $record?->type === ProductType::Spreadsheet)
+                ->components([
+                    TextEntry::make('trial_share_link')
+                        ->label('Link para divulgar')
+                        ->state(fn (?Product $record) => $record?->hasTrial() ? $record->trial_url : 'Envie a planilha (.xlsm) na aba Arquivos para liberar o teste grátis.')
+                        ->url(fn (?Product $record) => $record?->hasTrial() ? $record->trial_url : null, shouldOpenInNewTab: true)
+                        ->copyable(fn (?Product $record) => (bool) $record?->hasTrial())
+                        ->copyMessage('Link copiado')
+                        ->helperText(fn (?Product $record) => 'Downloads até agora: '.($record?->trial_downloads ?? 0).'. Quem está testando aparece em Loja › Testes grátis.'),
+                ]),
+
             Section::make('Amostra grátis')
                 ->description('PDF que qualquer pessoa baixa sem cadastro, pela página de vendas ou pelo link de divulgação. Troque o arquivo aqui sempre que a amostra mudar.')
                 ->collapsible()
