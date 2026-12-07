@@ -28,24 +28,38 @@
         </ul>
     </x-legal.section>
 
-    <x-legal.section title="4. Uso em empresas e turmas">
+    <x-legal.section title="4. Planilhas: ativação e teste grátis">
+        <ul>
+            <li>Cada compra de planilha gera uma <strong>chave de ativação</strong>, que aparece na página do pedido, na sua biblioteca e no e-mail de acesso.</li>
+            <li>A chave vale para <strong>até {{ config('licenses.max_activations') }} computadores</strong> seus ao mesmo tempo. Para trocar de computador, libere o antigo em Minha conta e ative no novo.</li>
+            <li>É preciso internet para ativar. Depois, a planilha confere a licença sozinha de tempos em tempos e funciona até {{ config('licenses.offline_days') }} dias sem internet.</li>
+            <li>O teste grátis dura {{ config('licenses.trial_days') }} dias e vale uma vez por computador. Terminado o teste, a planilha abre só para consulta até ser ativada.</li>
+            <li>Se a compra for cancelada ou estornada, a chave deixa de valer.</li>
+            <li>Na primeira ativação ou no início do teste, a planilha mostra um resumo desta licença e pede o seu aceite. A data e a versão aceitas ficam registradas.</li>
+        </ul>
+    </x-legal.section>
+
+    <x-legal.section title="5. Uso em empresas e turmas">
         <p>
             Cada licença vale para uma pessoa. Para equipes, escritórios ou turmas de curso, fale comigo em
             <a href="mailto:{{ config('legal.email') }}">{{ config('legal.email') }}</a> para uma licença coletiva.
         </p>
     </x-legal.section>
 
-    <x-legal.section title="5. Identificação e violação">
+    <x-legal.section title="6. Identificação e violação">
         <p>
-            Cada página do ebook em PDF entregue após a compra contém o nome confirmado no checkout. Os downloads ficam registrados.
+            Cada página do ebook em PDF entregue após a compra contém o nome confirmado no checkout, e os relatórios em PDF gerados
+            pelas planilhas trazem o nome do titular da licença no rodapé. Os downloads e as ativações ficam registrados.
             O uso fora desta licença leva ao bloqueio da conta, sem reembolso, e pode gerar responsabilização nos termos da
             Lei 9.610/1998 (Direitos Autorais) e do art. 184 do Código Penal.
         </p>
     </x-legal.section>
 
-    <x-legal.section title="6. Responsabilidade técnica">
+    <x-legal.section title="7. Responsabilidade técnica">
         <p>
-            O material é de apoio e estudo. A conferência dos resultados e a responsabilidade técnica por projetos e obras
+            O material é de apoio e estudo. As planilhas de cálculo não substituem o projeto estrutural elaborado e assinado por
+            engenheiro habilitado, com a devida ART (Lei 6.496/1977). Os resultados dependem dos dados lançados e só cobrem os casos
+            descritos na ajuda de cada planilha. A conferência dos resultados e a responsabilidade técnica por projetos e obras
             são do profissional que o utiliza. Veja também os <a href="{{ route('legal.terms') }}">Termos de Uso</a>.
         </p>
     </x-legal.section>

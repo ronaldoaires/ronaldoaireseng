@@ -53,6 +53,13 @@ class LicenseTrialsTable
                     ->state(fn (LicenseTrial $record) => $record->hasConverted())
                     ->boolean(),
 
+                TextColumn::make('terms_accepted_at')
+                    ->label('Aceitou a licença')
+                    ->dateTime('d/m/Y H:i')
+                    ->description(fn (LicenseTrial $record) => $record->terms_version ? 'versão '.$record->terms_version : null)
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('app_version')
                     ->label('Versão')
                     ->toggleable(isToggledHiddenByDefault: true),

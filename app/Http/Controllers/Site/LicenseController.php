@@ -30,6 +30,7 @@ class LicenseController extends Controller
 
         $data = $request->validate([
             ...$this->clientRules(),
+            'terms' => ['required', 'string', 'max:20'],
             'email' => [
                 'required',
                 'string',
@@ -48,6 +49,7 @@ class LicenseController extends Controller
     {
         $data = $request->validate([
             ...$this->clientRules(),
+            'terms' => ['required', 'string', 'max:20'],
             'key' => ['required', 'string', 'max:40'],
         ], $this->messages());
 
@@ -93,6 +95,7 @@ class LicenseController extends Controller
             'email.required' => 'Informe seu e-mail.',
             'email.email' => 'Este e-mail não parece válido.',
             'key.required' => 'Informe a chave de ativação.',
+            'terms.required' => 'Aceite a licença de uso na planilha para continuar. Se a mensagem continuar, baixe a versão mais nova pelo site.',
             'machine.regex' => 'Código do computador inválido. Baixe a planilha de novo pelo site.',
         ];
     }

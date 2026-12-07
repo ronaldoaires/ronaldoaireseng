@@ -17,6 +17,8 @@ class LicenseTrial extends Model
         'machine_name',
         'email',
         'app_version',
+        'terms_version',
+        'terms_accepted_at',
         'started_at',
         'expires_at',
         'last_seen_at',
@@ -26,6 +28,7 @@ class LicenseTrial extends Model
         'started_at' => 'datetime',
         'expires_at' => 'datetime',
         'last_seen_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
     ];
 
     public function product(): BelongsTo

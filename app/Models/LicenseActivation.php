@@ -16,6 +16,8 @@ class LicenseActivation extends Model
         'machine_hash',
         'machine_name',
         'app_version',
+        'terms_version',
+        'terms_accepted_at',
         'activated_at',
         'last_seen_at',
         'released_at',
@@ -24,6 +26,7 @@ class LicenseActivation extends Model
     protected $casts = [
         'activated_at' => 'datetime',
         'last_seen_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
         'released_at' => 'datetime',
     ];
 

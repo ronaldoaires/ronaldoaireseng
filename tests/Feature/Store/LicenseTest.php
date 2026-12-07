@@ -34,6 +34,7 @@ function workbookClient(string $seed = 'pc-1', array $overrides = []): array
         'machine_name' => strtoupper($seed),
         'app_version' => '1.0.0',
         'nonce' => 'abc123XYZ'.strlen($seed),
+        'terms' => '2026-12-07',
     ], $overrides);
 }
 
@@ -273,4 +274,24 @@ it('renders the trials and the keys in the admin panel', function () {
 
     $this->get('/admin/testes-de-planilhas')->assertOk()->assertSee('teste@gmail.com');
     $this->get('/admin/vendas')->assertOk()->assertSee($purchase->license_key);
+});
+
+it('records the license terms accepted in the workbook, and refuses a trial or activation without them', function () {
+    $purchase = paidSpreadsheetPurchase();
+
+    $this->postJson('/api/licencas/teste', workbookClient('pc-1', ['email' => 'joao@gmail.com', 'terms' => null]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('terms');
+    $this->postJson('/api/licencas/ativar', workbookClient('pc-1', ['key' => $purchase->license_key, 'terms' => null]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('terms');
+
+    licenseAnswer($this->postJson('/api/licencas/teste', workbookClient('pc-1', ['email' => 'joao@gmail.com'])));
+    licenseAnswer($this->postJson('/api/licencas/ativar', workbookClient('pc-1', ['key' => $purchase->license_key])));
+
+    expect(LicenseTrial::sole())->terms_version->toBe('2026-12-07')->terms_accepted_at->not->toBeNull()
+        ->and(LicenseActivation::sole())->terms_version->toBe('2026-12-07')->terms_accepted_at->not->toBeNull();
+
+    // The periodic check needs no terms: they were accepted when the computer was activated.
+    expect(licenseAnswer($this->postJson('/api/licencas/conferir', workbookClient('pc-1', ['key' => $purchase->license_key, 'terms' => null])))['status'])->toBe('active');
 });

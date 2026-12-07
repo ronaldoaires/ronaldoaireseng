@@ -91,7 +91,7 @@ class LicenseService
      * Starts the free trial on this computer, or returns the one it already had:
      * a new e-mail or a new download never gives more days.
      *
-     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string}  $client
+     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string, terms?: ?string}  $client
      * @return array<string, mixed>
      */
     public function startTrial(Product $product, string $email, array $client): array
@@ -104,6 +104,8 @@ class LicenseService
                 'email' => $email,
                 'machine_name' => $client['machine_name'] ?? null,
                 'app_version' => $client['app_version'] ?? null,
+                'terms_version' => $client['terms'] ?? null,
+                'terms_accepted_at' => isset($client['terms']) ? $now : null,
                 'started_at' => $now,
                 'expires_at' => $now->copy()->addDays((int) config('licenses.trial_days')),
                 'last_seen_at' => $now,
@@ -117,7 +119,7 @@ class LicenseService
      * Activates a key on this computer. The same computer activating again
      * keeps its seat (or takes back the one it released).
      *
-     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string}  $client
+     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string, terms?: ?string}  $client
      * @return array<string, mixed>
      */
     public function activate(Product $product, string $typedKey, array $client): array
@@ -158,6 +160,8 @@ class LicenseService
             $activation->fill([
                 'machine_name' => $client['machine_name'] ?? $activation->machine_name,
                 'app_version' => $client['app_version'] ?? $activation->app_version,
+                'terms_version' => $client['terms'] ?? $activation->terms_version,
+                'terms_accepted_at' => isset($client['terms']) ? $now : $activation->terms_accepted_at,
                 'last_seen_at' => $now,
                 'released_at' => null,
             ])->save();
@@ -170,7 +174,7 @@ class LicenseService
      * Periodic check from the workbook: with a key it confirms the license,
      * without one it reports the trial of this computer.
      *
-     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string}  $client
+     * @param  array{machine: string, machine_name?: ?string, app_version?: ?string, nonce?: ?string, terms?: ?string}  $client
      * @return array<string, mixed>
      */
     public function check(Product $product, ?string $typedKey, array $client): array

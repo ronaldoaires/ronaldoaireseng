@@ -18,6 +18,7 @@
             <li><strong>Perfil (opcional):</strong> telefone e foto.</li>
             <li><strong>CPF e telefone na contratação:</strong> pedidos ao comprar um ebook ou uma planilha. O CPF é armazenado de forma criptografada.</li>
             <li><strong>Nome no ebook:</strong> o nome confirmado no checkout é guardado junto da compra e inserido em cada página do PDF entregue.</li>
+            <li><strong>Licença das planilhas:</strong> o e-mail informado no teste grátis, um código que identifica o computador (gerado a partir do hardware, sem acesso aos seus arquivos), o nome do computador, a versão da planilha, as datas de ativação e de uso e o aceite da licença. Servem só para validar o teste e a chave e para mostrar os computadores ativados em Minha conta.</li>
             <li><strong>Avaliações e sugestões:</strong> guardamos o nome informado, o texto e, nas avaliações, a nota. Avaliações aprovadas aparecem publicamente na página do produto; sugestões ficam visíveis apenas no painel administrativo.</li>
             <li><strong>Uso do site:</strong> produtos na sua biblioteca, histórico de downloads (data e endereço IP) e o último capítulo lido na versão digital.</li>
             <li><strong>Segurança:</strong> registros de acesso, com data, endereço IP e navegador, para detectar acessos indevidos.</li>
