@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * A file the buyer downloads. Stored on the private disk and only served
- * through account.files.download, which checks the purchase first.
+ * through account.files.download, which checks the purchase first. A spreadsheet's
+ * file marked in_trial (a tutorial) is also served by the free-trial page.
  */
 class ProductFile extends Model
 {
@@ -22,11 +23,13 @@ class ProductFile extends Model
         'size_bytes',
         'version',
         'sort_order',
+        'in_trial',
     ];
 
     protected $casts = [
         'size_bytes' => 'integer',
         'sort_order' => 'integer',
+        'in_trial' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -75,10 +78,10 @@ class ProductFile extends Model
     public function iconName(): string
     {
         return match ($this->extension()) {
-            'pdf'                         => 'document-text',
+            'pdf' => 'document-text',
             'xlsx', 'xlsm', 'xls', 'csv' => 'table-cells',
-            'zip', 'rar', '7z'           => 'archive-box',
-            default                       => 'document',
+            'zip', 'rar', '7z' => 'archive-box',
+            default => 'document',
         };
     }
 
@@ -87,9 +90,9 @@ class ProductFile extends Model
         $bytes = $this->size_bytes;
 
         return match (true) {
-            $bytes >= 1_048_576 => number_format($bytes / 1_048_576, 1, ',', '.') . ' MB',
-            $bytes >= 1024      => number_format($bytes / 1024, 0, ',', '.') . ' KB',
-            default             => $bytes . ' B',
+            $bytes >= 1_048_576 => number_format($bytes / 1_048_576, 1, ',', '.').' MB',
+            $bytes >= 1024 => number_format($bytes / 1024, 0, ',', '.').' KB',
+            default => $bytes.' B',
         };
     }
 }

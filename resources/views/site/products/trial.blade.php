@@ -33,6 +33,9 @@
                         Baixar grátis e testar {{ $trialDays }} dias
                     </x-ui.button>
                     <p class="text-sm text-muted">Excel para Windows · {{ $trialSize }} · sem cadastro, é só baixar</p>
+                    @if ($extraFiles->isNotEmpty())
+                        <a href="#tutorials-heading" class="text-sm font-semibold text-primary hover:underline">E baixe também os {{ $extraFiles->count() }} tutoriais em PDF</a>
+                    @endif
                 </div>
             </div>
         </div>
@@ -60,6 +63,27 @@
                 </ol>
             </div>
         </section>
+
+        @if ($extraFiles->isNotEmpty())
+            <section aria-labelledby="tutorials-heading">
+                <h2 id="tutorials-heading" class="font-display text-2xl font-bold tracking-tight text-ink">Tutoriais para aprender a usar</h2>
+                <p class="mt-2 text-muted">Exemplos resolvidos passo a passo. Baixe e acompanhe com a planilha aberta.</p>
+                <ul class="mt-5 grid gap-3 sm:grid-cols-2">
+                    @foreach ($extraFiles as $file)
+                        <li>
+                            <a href="{{ route('products.trial.file', ['type' => $product->type->segment(), 'product' => $product->slug, 'file' => $file->id]) }}" rel="nofollow" class="flex items-center gap-3 rounded-card border border-line bg-surface p-4 transition hover:border-primary">
+                                @svg('heroicon-o-' . $file->iconName(), 'size-6 shrink-0 text-primary')
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold text-ink">{{ $file->label }}</span>
+                                    <span class="block text-sm text-muted">{{ strtoupper($file->extension()) }} · {{ $file->formattedSize() }}</span>
+                                </span>
+                                @svg('heroicon-o-arrow-down-tray', 'size-5 shrink-0 text-muted')
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
 
         <section aria-labelledby="full-heading" class="rounded-card bg-primary-soft p-6 text-center sm:p-10">
             <h2 id="full-heading" class="text-balance font-display text-2xl font-bold text-on-primary-soft sm:text-3xl">Já decidiu? Compre e ative agora</h2>

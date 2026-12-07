@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
@@ -194,6 +195,27 @@ class Product extends Model
             ->sortBy('sort_order')
             ->first(fn (ProductFile $file) => in_array($file->extension(), ['xlsm', 'xlsx', 'xls'], true)
                 && Storage::disk($file->disk)->exists($file->path));
+    }
+
+    /**
+     * Extra files the free-trial page hands out with the workbook, such as the tutorials.
+     *
+     * @return Collection<int, ProductFile>
+     */
+    public function trialExtraFiles(): Collection
+    {
+        $workbook = $this->trialFile();
+
+        if (! $workbook) {
+            return collect();
+        }
+
+        return $this->files
+            ->sortBy('sort_order')
+            ->filter(fn (ProductFile $file) => $file->in_trial
+                && $file->id !== $workbook->id
+                && Storage::disk($file->disk)->exists($file->path))
+            ->values();
     }
 
     public function hasTrial(): bool

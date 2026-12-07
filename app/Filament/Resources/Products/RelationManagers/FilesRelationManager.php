@@ -12,8 +12,10 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Http\UploadedFile;
@@ -66,7 +68,7 @@ class FilesRelationManager extends RelationManager
                         $fail('Este PDF usa uma compressão que o carimbo com o nome do comprador não consegue ler. Salve de novo como PDF compatível (versão 1.4) e envie outra vez.');
                     }
                 }])
-                ->helperText('PDF, Excel (.xlsx/.xlsm) ou ZIP, até 50 MB. Nunca fica público: só quem comprou baixa.')
+                ->helperText('PDF, Excel (.xlsx/.xlsm) ou ZIP, até 50 MB. Só quem comprou baixa, a não ser que seja liberado no teste grátis.')
                 ->required(),
 
             Hidden::make('disk')->default('local'),
@@ -82,6 +84,12 @@ class FilesRelationManager extends RelationManager
                 ->numeric()
                 ->minValue(0)
                 ->default(0),
+
+            Toggle::make('in_trial')
+                ->label('Liberar no teste grátis')
+                ->helperText('Só para planilhas. Qualquer pessoa baixa este arquivo na página do teste grátis. Use para os tutoriais que ensinam a usar a planilha.')
+                ->visible(fn (): bool => $this->getOwnerRecord()->type === ProductType::Spreadsheet)
+                ->inline(false),
         ]);
     }
 
@@ -102,6 +110,11 @@ class FilesRelationManager extends RelationManager
                 TextColumn::make('version')
                     ->label('Versão')
                     ->placeholder('—'),
+
+                IconColumn::make('in_trial')
+                    ->label('No teste grátis')
+                    ->boolean()
+                    ->visible(fn (): bool => $this->getOwnerRecord()->type === ProductType::Spreadsheet),
 
                 TextColumn::make('downloads_count')
                     ->label('Downloads')

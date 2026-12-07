@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\ProductFile;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class ProductTrialController extends Controller
         return view('site.products.trial', [
             'product' => $product,
             'trialDays' => (int) config('licenses.trial_days'),
+            'extraFiles' => $product->trialExtraFiles(),
         ]);
     }
 
@@ -48,6 +50,20 @@ class ProductTrialController extends Controller
 
         return Storage::disk($file->disk)->download($file->path, $file->original_name ?: $product->slug.'.'.$file->extension(), [
             'Content-Type' => 'application/vnd.ms-excel.sheet.macroEnabled.12',
+            'X-Robots-Tag' => 'noindex',
+        ]);
+    }
+
+    /**
+     * A file the trial hands out with the workbook (a tutorial). Only files marked in_trial.
+     */
+    public function file(string $type, Product $product, ProductFile $file): StreamedResponse
+    {
+        abort_unless($product->isPublished() && $product->hasTrial(), 404);
+        abort_unless($product->type->segment() === $type, 404);
+        abort_unless($product->trialExtraFiles()->contains('id', $file->id), 404);
+
+        return Storage::disk($file->disk)->download($file->path, $file->original_name ?: $product->slug.'.'.$file->extension(), [
             'X-Robots-Tag' => 'noindex',
         ]);
     }

@@ -64,6 +64,12 @@ Route::get('/{type}/{product:slug}/teste-gratis/baixar', [ProductTrialController
     ->middleware('throttle:20,1')
     ->name('products.trial.download');
 
+Route::get('/{type}/{product:slug}/teste-gratis/arquivos/{file}', [ProductTrialController::class, 'file'])
+    ->where('type', $types)
+    ->whereNumber('file')
+    ->middleware('throttle:30,1')
+    ->name('products.trial.file');
+
 // Logged-in, verified users only.
 Route::middleware(['auth', 'verified'])->group(function () use ($types) {
     Route::get('/{type}/{product:slug}/avaliar', [ProductFeedbackController::class, 'reviewForm'])

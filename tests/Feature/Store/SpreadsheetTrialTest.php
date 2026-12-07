@@ -47,6 +47,38 @@ it('lets anyone download the paid workbook to try it, and counts each download',
     $this->get(route('sitemap'))->assertOk()->assertSee('/planilhas/armei-vigas/teste-gratis', false);
 });
 
+it('hands out the tutorials marked for the trial, and only those', function () {
+    $product = makeProduct(['type' => ProductType::Spreadsheet, 'slug' => 'armei-vigas', 'has_reader' => false]);
+    attachWorkbook($product);
+    $tutorial = attachPdf($product);
+    $tutorial->update(['label' => 'Tutorial 01: viga biapoiada (PDF)', 'original_name' => 'exemplo-01.pdf', 'in_trial' => true]);
+    Storage::disk('local')->put('products/files/bonus.pdf', '%PDF-1.4 bonus');
+    $paidOnly = $product->files()->create([
+        'label' => 'Bônus só para quem comprou',
+        'disk' => 'local',
+        'path' => 'products/files/bonus.pdf',
+        'original_name' => 'bonus.pdf',
+    ]);
+
+    $tutorialUrl = route('products.trial.file', ['type' => 'planilhas', 'product' => 'armei-vigas', 'file' => $tutorial->id]);
+
+    $this->get('/planilhas/armei-vigas/teste-gratis')
+        ->assertOk()
+        ->assertSee('Tutoriais para aprender a usar')
+        ->assertSee('Tutorial 01: viga biapoiada (PDF)')
+        ->assertSee($tutorialUrl, false)
+        ->assertDontSee('Bônus só para quem comprou');
+
+    $this->get($tutorialUrl)->assertDownload('exemplo-01.pdf');
+    $this->get(route('products.trial.file', ['type' => 'planilhas', 'product' => 'armei-vigas', 'file' => $paidOnly->id]))->assertNotFound();
+
+    // A file of another product is not reachable through this trial.
+    $other = makeProduct(['type' => ProductType::Spreadsheet, 'slug' => 'outra', 'has_reader' => false]);
+    $foreign = attachWorkbook($other, 'Outra.xlsm');
+    $foreign->update(['in_trial' => true]);
+    $this->get(route('products.trial.file', ['type' => 'planilhas', 'product' => 'armei-vigas', 'file' => $foreign->id]))->assertNotFound();
+});
+
 it('has no trial without a workbook in the files, nor for an ebook', function () {
     $spreadsheet = makeProduct(['type' => ProductType::Spreadsheet, 'slug' => 'armei-vigas', 'has_reader' => false]);
     attachPdf($spreadsheet);

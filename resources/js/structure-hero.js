@@ -82,7 +82,8 @@ export async function mountStructureHero(root) {
     const orbit = new OrbitControls(camera, renderer.domElement);
     orbit.target.copy(target);
     orbit.enablePan = false;
-    orbit.enableZoom = true;
+    // Wheel zoom would hijack the page scroll: zoom only through the + and − buttons.
+    orbit.enableZoom = false;
     orbit.minPolarAngle = 0.01;
     orbit.maxPolarAngle = Math.PI / 2.05;
 
