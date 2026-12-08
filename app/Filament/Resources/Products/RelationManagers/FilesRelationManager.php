@@ -15,7 +15,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Http\UploadedFile;
@@ -68,7 +67,9 @@ class FilesRelationManager extends RelationManager
                         $fail('Este PDF usa uma compressão que o carimbo com o nome do comprador não consegue ler. Salve de novo como PDF compatível (versão 1.4) e envie outra vez.');
                     }
                 }])
-                ->helperText('PDF, Excel (.xlsx/.xlsm) ou ZIP, até 50 MB. Só quem comprou baixa, a não ser que seja liberado no teste grátis.')
+                ->helperText('PDF, Excel (.xlsx/.xlsm) ou ZIP, até 50 MB.'.($this->isSpreadsheetProduct()
+                    ? ' A planilha principal fica sempre liberada no teste grátis. Os outros arquivos, só se você marcar abaixo.'
+                    : ' Só quem comprou baixa.'))
                 ->required(),
 
             Hidden::make('disk')->default('local'),
@@ -86,9 +87,10 @@ class FilesRelationManager extends RelationManager
                 ->default(0),
 
             Toggle::make('in_trial')
-                ->label('Liberar no teste grátis')
-                ->helperText('Só para planilhas. Qualquer pessoa baixa este arquivo na página do teste grátis. Use para os tutoriais que ensinam a usar a planilha.')
-                ->visible(fn (): bool => $this->getOwnerRecord()->type === ProductType::Spreadsheet)
+                ->label('Dar este arquivo extra também no teste grátis')
+                ->helperText('Ligado: qualquer pessoa baixa, junto com a planilha. Desligado: só quem comprou. Use para os tutoriais. Na planilha principal não precisa marcar: ela já é sempre liberada.')
+                // The workbook itself is always handed out by the trial, so the switch would do nothing.
+                ->visible(fn (?ProductFile $record): bool => $this->isSpreadsheetProduct() && ! $this->isTrialWorkbook($record))
                 ->inline(false),
         ]);
     }
@@ -111,10 +113,16 @@ class FilesRelationManager extends RelationManager
                     ->label('Versão')
                     ->placeholder('—'),
 
-                IconColumn::make('in_trial')
-                    ->label('No teste grátis')
-                    ->boolean()
-                    ->visible(fn (): bool => $this->getOwnerRecord()->type === ProductType::Spreadsheet),
+                TextColumn::make('trial_access')
+                    ->label('Quem baixa')
+                    ->badge()
+                    ->state(fn (ProductFile $record): string => match (true) {
+                        $this->isTrialWorkbook($record) => 'Todos (sempre liberada)',
+                        $record->in_trial => 'Todos',
+                        default => 'Só quem comprou',
+                    })
+                    ->color(fn (string $state): string => $state === 'Só quem comprou' ? 'gray' : 'success')
+                    ->visible(fn (): bool => $this->isSpreadsheetProduct()),
 
                 TextColumn::make('downloads_count')
                     ->label('Downloads')
@@ -131,5 +139,20 @@ class FilesRelationManager extends RelationManager
                 EditAction::make(),
                 DeleteAction::make(),
             ]);
+    }
+
+    private function isSpreadsheetProduct(): bool
+    {
+        return $this->getOwnerRecord()->type === ProductType::Spreadsheet;
+    }
+
+    /**
+     * Whether this is the workbook the free trial always serves. The files are read again
+     * each time, because an upload or a reorder in this same request may have changed it.
+     */
+    private function isTrialWorkbook(?ProductFile $file): bool
+    {
+        return $file !== null
+            && (bool) $this->getOwnerRecord()->unsetRelation('files')->trialFile()?->is($file);
     }
 }

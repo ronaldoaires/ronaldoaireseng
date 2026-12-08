@@ -1,10 +1,14 @@
 <?php
 
 use App\Enums\ProductType;
+use App\Filament\Resources\Products\Pages\EditProduct;
+use App\Filament\Resources\Products\RelationManagers\FilesRelationManager;
 use App\Models\Product;
 use App\Models\ProductFile;
+use App\Models\User;
 use App\Notifications\AccessLinkNotification;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 /**
  * Stores a fake workbook on the (faked) private disk and registers it for the product.
@@ -106,4 +110,29 @@ it('sends the license key and the unblock step in the access e-mail of a spreads
     grantPurchase($buyer, $ebook);
 
     expect(implode("\n", (new AccessLinkNotification($ebook))->toMail($buyer)->introLines))->not->toContain('chave');
+});
+
+it('shows who downloads each file in the admin and offers the trial switch only for extra files', function () {
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_SUPERADMIN]));
+    $product = makeProduct(['type' => ProductType::Spreadsheet, 'slug' => 'armei-vigas', 'has_reader' => false]);
+    $workbook = attachWorkbook($product);
+    $tutorial = attachPdf($product);
+
+    $files = fn () => Livewire::test(FilesRelationManager::class, ['ownerRecord' => $product, 'pageClass' => EditProduct::class]);
+
+    $files()
+        ->assertTableColumnStateSet('trial_access', 'Todos (sempre liberada)', $workbook)
+        ->assertTableColumnStateSet('trial_access', 'Só quem comprou', $tutorial)
+        ->mountTableAction('edit', $workbook)
+        ->assertFormFieldHidden('in_trial');
+
+    $files()
+        ->mountTableAction('edit', $tutorial)
+        ->assertFormFieldVisible('in_trial')
+        ->setTableActionData(['in_trial' => true])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors()
+        ->assertTableColumnStateSet('trial_access', 'Todos', $tutorial->refresh());
+
+    expect($tutorial->in_trial)->toBeTrue();
 });
