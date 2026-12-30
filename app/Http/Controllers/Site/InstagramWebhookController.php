@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Services\CommentInboxService;
 use App\Services\InstagramAutomationService;
 use App\Services\InstagramService;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ use Illuminate\Http\Response;
 
 /**
  * Receives Instagram webhooks from Meta. Only the "comments" field is used,
- * to run the comment-to-DM automations.
+ * to run the comment-to-DM automations and to feed the comment inbox.
  */
 class InstagramWebhookController extends Controller
 {
@@ -31,7 +32,7 @@ class InstagramWebhookController extends Controller
         return response((string) $request->query('hub_challenge'));
     }
 
-    public function handle(Request $request, InstagramService $instagram, InstagramAutomationService $automations): Response
+    public function handle(Request $request, InstagramService $instagram, InstagramAutomationService $automations, CommentInboxService $inbox): Response
     {
         abort_unless($instagram->hasValidSignature($request), 401);
 
@@ -43,7 +44,14 @@ class InstagramWebhookController extends Controller
 
         // Meta wants a quick 200, so the API calls run after the response is sent.
         if ($comments->isNotEmpty()) {
-            defer(fn () => $comments->each(fn (array $comment) => $automations->handleComment($comment)));
+            defer(function () use ($comments, $automations, $inbox) {
+                foreach ($comments as $comment) {
+                    $automations->handleComment($comment);
+
+                    // Runs second so it already knows whether an automation answered; never in the way of one.
+                    rescue(fn () => $inbox->recordInstagramComment($comment));
+                }
+            });
         }
 
         return response('ok');

@@ -3,6 +3,7 @@
 use App\Enums\InstagramRunStatus;
 use App\Models\InstagramAutomation;
 use App\Models\InstagramAutomationRun;
+use App\Services\CommentInboxService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -11,6 +12,9 @@ const IG_ACCOUNT_ID = '17841445433652556';
 const IG_APP_SECRET = 'segredo-do-app';
 
 beforeEach(function () {
+    // The inbox makes its own API calls; these tests are about the automations.
+    $this->inbox = $this->mock(CommentInboxService::class)->shouldIgnoreMissing();
+
     config([
         'services.instagram.account_id' => IG_ACCOUNT_ID,
         'services.instagram.access_token' => 'token-de-teste',
@@ -228,4 +232,17 @@ it('lets the same person try again after a failed direct message', function () {
     postInstagramComment()->assertOk();
 
     expect(InstagramAutomationRun::query()->where('status', InstagramRunStatus::Sent)->count())->toBe(1);
+});
+
+it('hands every comment to the inbox, whose failure never stops an automation', function () {
+    fakeInstagramApi();
+    InstagramAutomation::factory()->anyPost()->create(['keywords' => ['link']]);
+    $this->inbox->shouldReceive('recordInstagramComment')
+        ->once()
+        ->withArgs(fn (array $comment) => $comment['id'] === '18000000001')
+        ->andThrow(new RuntimeException('Inbox fora do ar'));
+
+    postInstagramComment()->assertOk();
+
+    expect(InstagramAutomationRun::sole()->status)->toBe(InstagramRunStatus::Sent);
 });

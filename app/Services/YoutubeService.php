@@ -239,6 +239,143 @@ class YoutubeService
     }
 
     /**
+     * Newest conversations of the whole channel. YouTube sends at most 5
+     * replies with each one; the rest comes from threadReplies().
+     *
+     * @return array<int, array<string, mixed>>
+     *
+     * @throws RequestException
+     */
+    public function channelThreads(): array
+    {
+        $ownChannelId = $this->channel()['id'];
+        $threads = [];
+        $pageToken = null;
+
+        for ($page = 0; $page < self::COMMENT_PAGES_LIMIT; $page++) {
+            $response = $this->client()
+                ->get('/commentThreads', array_filter([
+                    'part' => 'snippet,replies',
+                    'allThreadsRelatedToChannelId' => $ownChannelId,
+                    'order' => 'time',
+                    'maxResults' => 100,
+                    'textFormat' => 'plainText',
+                    'pageToken' => $pageToken,
+                ]))
+                ->throw();
+
+            foreach ($response->json('items', []) as $item) {
+                $videoId = (string) ($item['snippet']['videoId'] ?? '');
+
+                // Comments on the channel page itself belong to no video.
+                if ($videoId === '') {
+                    continue;
+                }
+
+                $replies = $item['replies']['comments'] ?? [];
+                $replyCount = (int) ($item['snippet']['totalReplyCount'] ?? count($replies));
+
+                $threads[] = [
+                    ...$this->message($item['snippet']['topLevelComment'], $ownChannelId),
+                    'media_id' => $videoId,
+                    'replies' => array_map(fn (array $reply) => $this->message($reply, $ownChannelId), $replies),
+                    'reply_count' => $replyCount,
+                    'has_all_replies' => count($replies) >= $replyCount,
+                ];
+            }
+
+            $pageToken = $response->json('nextPageToken');
+
+            if (blank($pageToken)) {
+                break;
+            }
+        }
+
+        return $threads;
+    }
+
+    /**
+     * Every reply of a conversation.
+     *
+     * @return array<int, array{id: string, author_name: ?string, is_own: bool, text: string, published_at: Carbon}>
+     *
+     * @throws RequestException
+     */
+    public function threadReplies(string $commentId): array
+    {
+        $ownChannelId = $this->channel()['id'];
+        $replies = [];
+        $pageToken = null;
+
+        do {
+            $response = $this->client()
+                ->get('/comments', array_filter([
+                    'part' => 'snippet',
+                    'parentId' => $commentId,
+                    'maxResults' => 100,
+                    'textFormat' => 'plainText',
+                    'pageToken' => $pageToken,
+                ]))
+                ->throw();
+
+            foreach ($response->json('items', []) as $item) {
+                $replies[] = $this->message($item, $ownChannelId);
+            }
+
+            $pageToken = $response->json('nextPageToken');
+        } while (filled($pageToken));
+
+        return $replies;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array{id: string, author_name: ?string, is_own: bool, text: string, published_at: Carbon}
+     */
+    private function message(array $item, string $ownChannelId): array
+    {
+        $snippet = $item['snippet'] ?? [];
+
+        return [
+            'id' => (string) $item['id'],
+            'author_name' => $snippet['authorDisplayName'] ?? null,
+            'is_own' => ($snippet['authorChannelId']['value'] ?? null) === $ownChannelId,
+            'text' => (string) ($snippet['textOriginal'] ?? $snippet['textDisplay'] ?? ''),
+            'published_at' => Carbon::parse($snippet['publishedAt'] ?? 'now')->setTimezone(config('app.timezone')),
+        ];
+    }
+
+    /**
+     * Title and thumbnail of any video, recent or not.
+     *
+     * @param  array<int, string>  $videoIds
+     * @return array<string, array{title: string, thumbnail_url: ?string}>
+     *
+     * @throws RequestException
+     */
+    public function videoDetails(array $videoIds): array
+    {
+        $details = [];
+
+        // The API takes up to 50 ids per call.
+        foreach (array_chunk(array_values(array_unique($videoIds)), 50) as $chunk) {
+            $items = $this->client()
+                ->get('/videos', ['part' => 'snippet', 'id' => implode(',', $chunk), 'maxResults' => 50])
+                ->throw()
+                ->json('items', []);
+
+            foreach ($items as $item) {
+                $details[(string) $item['id']] = [
+                    'title' => (string) ($item['snippet']['title'] ?? ''),
+                    'thumbnail_url' => $item['snippet']['thumbnails']['medium']['url'] ?? $item['snippet']['thumbnails']['default']['url'] ?? null,
+                ];
+            }
+        }
+
+        return $details;
+    }
+
+    /**
      * Public reply under a top-level comment.
      *
      * @return array{id?: string}
