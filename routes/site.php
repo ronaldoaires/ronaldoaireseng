@@ -7,6 +7,7 @@ use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InstagramLinkController;
 use App\Http\Controllers\Site\InstagramWebhookController;
 use App\Http\Controllers\Site\LicenseController;
+use App\Http\Controllers\Site\MailingUnsubscribeController;
 use App\Http\Controllers\Site\MercadoPagoWebhookController;
 use App\Http\Controllers\Site\OrderController;
 use App\Http\Controllers\Site\ProductController;
@@ -172,6 +173,20 @@ Route::get('/y/{token}', YoutubeLinkController::class)
     ->where('token', '[A-Za-z0-9-]{2,40}')
     ->middleware('throttle:60,1')
     ->name('youtube.link');
+
+// Leaves the news list. The POST is also called by Gmail and Outlook, without session or CSRF token:
+// the random token is the protection.
+Route::prefix('avisos/sair/{token}')
+    ->where(['token' => '[A-Za-z0-9]{40}'])
+    ->middleware('throttle:30,1')
+    ->name('mailings.')
+    ->group(function () {
+        Route::get('/', [MailingUnsubscribeController::class, 'show'])->name('unsubscribe');
+        Route::post('/', [MailingUnsubscribeController::class, 'store'])
+            ->withoutMiddleware([PreventRequestForgery::class])
+            ->name('unsubscribe.store');
+        Route::delete('/', [MailingUnsubscribeController::class, 'destroy'])->name('resubscribe');
+    });
 
 Route::view('/termos-de-uso', 'site.legal.terms')->name('legal.terms');
 Route::view('/politica-de-privacidade', 'site.legal.privacy')->name('legal.privacy');

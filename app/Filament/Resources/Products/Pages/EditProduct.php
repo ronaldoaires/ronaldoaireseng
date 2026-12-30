@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Products\Pages;
 
+use App\Filament\Resources\Mailings\MailingResource;
 use App\Filament\Resources\Products\ProductResource;
+use App\Models\Mailing;
 use App\Models\Product;
 use App\Services\ImageService;
 use Filament\Actions\Action;
@@ -26,11 +28,18 @@ class EditProduct extends EditRecord
                 ->url(fn (Product $record) => $record->url, shouldOpenInNewTab: true)
                 ->visible(fn (Product $record) => $record->isPublished()),
 
+            Action::make('notifyBuyers')
+                ->label('Avisar compradores')
+                ->icon('heroicon-o-megaphone')
+                ->color('gray')
+                ->authorize(fn () => auth()->user()->can('create', Mailing::class))
+                ->url(fn (Product $record) => MailingResource::getUrl('create', ['produto' => $record->id])),
+
             // Soft delete: buyers keep access in their library.
             DeleteAction::make()
                 ->label('Tirar da loja')
                 ->modalDescription('O produto some do site, mas quem já comprou continua com acesso na biblioteca.')
-                ->successNotificationTitle(fn (Product $record) => $record->title . ' retirado da loja'),
+                ->successNotificationTitle(fn (Product $record) => $record->title.' retirado da loja'),
 
             RestoreAction::make(),
 
@@ -42,9 +51,9 @@ class EditProduct extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $images  = app(ImageService::class);
+        $images = app(ImageService::class);
         $oldPath = $this->record->cover_path;
-        $cover   = $data['cover_path'] ?? null;
+        $cover = $data['cover_path'] ?? null;
 
         // New upload replaces the old files; empty means the cover was
         // removed; a string means the stored path is unchanged.
@@ -71,6 +80,6 @@ class EditProduct extends EditRecord
 
     protected function getSavedNotificationTitle(): ?string
     {
-        return $this->record->title . ' atualizado';
+        return $this->record->title.' atualizado';
     }
 }

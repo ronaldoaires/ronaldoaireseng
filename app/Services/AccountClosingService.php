@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\MailingDelivery;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,11 @@ class AccountClosingService
 
         DB::transaction(function () use ($user, $hasFinancialHistory) {
             DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+
+            // The history of e-mail notices keeps the counts, not the person.
+            MailingDelivery::query()
+                ->where(fn ($query) => $query->where('user_id', $user->id)->orWhere('email', $user->email))
+                ->update(['email' => null, 'name' => null, 'user_id' => null]);
 
             if (! $hasFinancialHistory) {
                 // Downloads, social accounts and security rows go with it (cascade).

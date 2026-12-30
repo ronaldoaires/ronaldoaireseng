@@ -12,3 +12,6 @@ Schedule::command('accounts:purge')->dailyAt('03:00');
 
 // YouTube has no comment webhook, so new comments are read every few minutes.
 Schedule::command('youtube:check-comments')->everyFiveMinutes()->withoutOverlapping(10);
+
+// E-mail notices to customers, a small batch at a time (config/mailing.php).
+Schedule::command('mailings:send')->everyMinute()->withoutOverlapping(5);

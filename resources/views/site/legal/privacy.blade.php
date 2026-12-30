@@ -18,7 +18,7 @@
             <li><strong>Perfil (opcional):</strong> telefone e foto.</li>
             <li><strong>CPF e telefone na contratação:</strong> pedidos ao comprar um ebook ou uma planilha. O CPF é armazenado de forma criptografada.</li>
             <li><strong>Nome no ebook:</strong> o nome confirmado no checkout é guardado junto da compra e inserido em cada página do PDF entregue.</li>
-            <li><strong>Licença das planilhas:</strong> o e-mail informado no teste grátis, um código que identifica o computador (gerado a partir do hardware, sem acesso aos seus arquivos), o nome do computador, a versão da planilha, as datas de ativação e de uso e o aceite da licença. Servem só para validar o teste e a chave e para mostrar os computadores ativados em Minha conta.</li>
+            <li><strong>Licença das planilhas:</strong> o e-mail informado no teste grátis, um código que identifica o computador (gerado a partir do hardware, sem acesso aos seus arquivos), o nome do computador, a versão da planilha, as datas de ativação e de uso e o aceite da licença. Servem para validar o teste e a chave, mostrar os computadores ativados em Minha conta e enviar os e-mails descritos no item 3.</li>
             <li><strong>Avaliações e sugestões:</strong> guardamos o nome informado, o texto e, nas avaliações, a nota. Avaliações aprovadas aparecem publicamente na página do produto; sugestões ficam visíveis apenas no painel administrativo.</li>
             <li><strong>Uso do site:</strong> produtos na sua biblioteca, histórico de downloads (data e endereço IP) e o último capítulo lido na versão digital.</li>
             <li><strong>Segurança:</strong> registros de acesso, com data, endereço IP e navegador, para detectar acessos indevidos.</li>
@@ -33,7 +33,8 @@
             <li><strong>Identificar sua cópia do ebook:</strong> usamos o nome confirmado no checkout para gerar o PDF de uso pessoal (execução do contrato).</li>
             <li><strong>Telefone:</strong> verificar a sua conta, liberar o acesso ao grupo privado de assinantes e, opcionalmente, oferecer verificação em duas etapas (execução do contrato e legítimo interesse em segurança).</li>
             <li><strong>Prevenir fraudes e abusos</strong>, como compartilhamento de conta ou downloads automatizados (legítimo interesse).</li>
-            <li><strong>Enviar e-mails do serviço</strong>, como confirmação de cadastro, troca de e-mail ou aviso de encerramento de conta.</li>
+            <li><strong>Enviar e-mails do serviço</strong>, como confirmação de cadastro, troca de e-mail ou aviso de encerramento de conta, e avisos importantes sobre o que você comprou, como a correção de uma planilha (execução do contrato).</li>
+            <li><strong>Enviar novidades por e-mail</strong> sobre os nossos produtos a quem comprou, testou uma planilha ou tem conta (legítimo interesse). Todo e-mail de novidades tem um link para sair da lista, sem precisar entrar na conta. Depois disso, guardamos só um código gerado a partir do seu e-mail, para não escrever de novo.</li>
         </ul>
         <p>Não vendemos seus dados e não os usamos para publicidade de terceiros.</p>
     </x-legal.section>
