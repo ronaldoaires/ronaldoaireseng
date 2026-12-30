@@ -6,9 +6,11 @@ use App\Enums\CommentPlatform;
 use App\Enums\CommentThreadStatus;
 use App\Models\CommentMedia;
 use App\Models\CommentThread;
+use App\Models\InstagramAutomation;
 use App\Models\SavedReply;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -76,8 +78,12 @@ class CommentInboxService
     private function syncInstagram(int $postLimit, array $summary): array
     {
         $changed = [];
+        $recentMedia = $this->instagram->mediaWithCommentCounts();
 
-        foreach ($this->instagram->mediaWithCommentCounts() as $item) {
+        // A cosmetic step: it must never stop the comments from being read.
+        rescue(fn () => $this->refreshAutomationThumbnails($recentMedia));
+
+        foreach ($recentMedia as $item) {
             $media = $this->media(CommentPlatform::Instagram, $item['id'], $item);
 
             if ($media->comments_count !== $item['comments_count'] && ($item['comments_count'] > 0 || $media->comments_count !== null)) {
@@ -114,6 +120,28 @@ class CommentInboxService
         }
 
         return $summary;
+    }
+
+    /**
+     * Instagram image addresses expire after a few days, so the ones saved
+     * with the automations are renewed along with the comments.
+     *
+     * @param  array<int, array{id: string, thumbnail_url: ?string}>  $recentMedia
+     */
+    private function refreshAutomationThumbnails(array $recentMedia): void
+    {
+        $freshUrls = array_column($recentMedia, 'thumbnail_url', 'id');
+
+        foreach (InstagramAutomation::query()->whereNotNull('media_id')->get()->groupBy('media_id') as $mediaId => $automations) {
+            // Posts too old for the recent list cost one call each, so they are looked up twice a day.
+            if (! array_key_exists($mediaId, $freshUrls) && Cache::add('instagram.thumbnail-checked.'.$mediaId, true, now()->addHours(12))) {
+                $freshUrls[$mediaId] = rescue(fn () => $this->instagram->media((string) $mediaId)['thumbnail_url']);
+            }
+
+            if (filled($freshUrls[$mediaId] ?? null)) {
+                $automations->each->update(['media_thumbnail_url' => $freshUrls[$mediaId]]);
+            }
+        }
     }
 
     /**

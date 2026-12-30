@@ -5,6 +5,7 @@ use App\Enums\CommentThreadStatus;
 use App\Enums\InstagramRunStatus;
 use App\Models\CommentMedia;
 use App\Models\CommentThread;
+use App\Models\InstagramAutomation;
 use App\Models\InstagramAutomationRun;
 use App\Models\SavedReply;
 use App\Services\CommentInboxService;
@@ -116,6 +117,25 @@ it('opens an Instagram post again only when its comment total changes', function
     $inbox->sync(CommentPlatform::Instagram);
 
     expect(Http::recorded(fn (Request $request) => str_contains($request->url(), '/comments'))->count())->toBe(1);
+});
+
+it('renews the expired thumbnails of the automations, even when one post is gone', function () {
+    Http::fake([
+        'graph.facebook.com/*/17800000002*' => Http::response(['id' => '17800000002', 'thumbnail_url' => 'https://cdn.example/old-post.jpg']),
+        'graph.facebook.com/*/17800000003*' => Http::response(['error' => ['code' => 100, 'message' => 'Post apagado']], 400),
+    ]);
+    fakeInstagramInbox([], count: 0);
+    $expired = ['media_thumbnail_url' => 'https://cdn.example/expired.jpg'];
+    $gone = InstagramAutomation::factory()->create(['media_id' => '17800000003', ...$expired]);
+    $old = InstagramAutomation::factory()->create(['media_id' => '17800000002', ...$expired]);
+    $recent = InstagramAutomation::factory()->create(['media_id' => '17900000001', ...$expired]);
+
+    $summary = app(CommentInboxService::class)->sync(CommentPlatform::Instagram);
+
+    expect($summary['errors'])->toBe([])
+        ->and($recent->fresh()->media_thumbnail_url)->toBe('https://cdn.example/thumb.jpg')
+        ->and($old->fresh()->media_thumbnail_url)->toBe('https://cdn.example/old-post.jpg')
+        ->and($gone->fresh()->media_thumbnail_url)->toBe('https://cdn.example/expired.jpg');
 });
 
 it('drops conversations deleted on Instagram', function () {

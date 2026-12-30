@@ -15,3 +15,6 @@ Schedule::command('youtube:check-comments')->everyFiveMinutes()->withoutOverlapp
 
 // E-mail notices to customers, a small batch at a time (config/mailing.php).
 Schedule::command('mailings:send')->everyMinute()->withoutOverlapping(5);
+
+// Comment inbox of the admin: Instagram also arrives by webhook, this catches whatever was missed.
+Schedule::command('comments:sync')->everyTenMinutes()->withoutOverlapping(15);
