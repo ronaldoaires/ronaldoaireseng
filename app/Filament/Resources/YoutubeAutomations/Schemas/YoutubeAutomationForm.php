@@ -93,13 +93,7 @@ class YoutubeAutomationForm
 
             Section::make('Vídeo acompanhado')
                 ->components([
-                    Select::make('video_id')
-                        ->label('Vídeo ou Short')
-                        ->options(fn (?YoutubeAutomation $record) => self::videoOptions($record))
-                        ->allowHtml()
-                        ->searchable()
-                        ->native(false)
-                        ->required()
+                    self::videoSelect()
                         ->helperText(fn () => app(YoutubeService::class)->isConfigured()
                             ? 'Mostra seus 50 vídeos mais recentes.'
                             : 'Preencha as chaves do YouTube no .env para listar seus vídeos.'),
@@ -135,18 +129,9 @@ class YoutubeAutomationForm
                     Grid::make(['default' => 1, 'md' => 2])
                         ->visible(fn (Get $get) => filled($get('link_url')))
                         ->components([
-                            TextInput::make('link_slug')
-                                ->label('Link curto (para Shorts)')
-                                ->prefix(fn () => preg_replace('#^https?://(www\.)?#', '', rtrim(url('/y'), '/')).'/')
+                            self::linkSlugInput()
                                 ->placeholder('sapata')
-                                ->helperText('Nos Shorts o YouTube não deixa clicar em links. Com um apelido, a resposta leva um link fácil de digitar. Em branco, vai o link com código, que é clicável em vídeos longos.')
-                                ->maxLength(40)
-                                ->regex('/^[A-Za-z0-9-]+$/')
-                                ->validationMessages(['regex' => 'Use só letras, números e hífen.'])
-                                ->unique(ignoreRecord: true)
-                                // "Sapata Ebook" becomes "sapata-ebook" as soon as the field loses focus.
-                                ->afterStateUpdated(fn (?string $state, Set $set) => $set('link_slug', YoutubeAutomation::normalizeSlug($state)))
-                                ->live(onBlur: true),
+                                ->helperText('Nos Shorts o YouTube não deixa clicar em links. Com um apelido, a resposta leva um link fácil de digitar. Em branco, vai o link com código, que é clicável em vídeos longos.'),
 
                             TextInput::make('link_hint')
                                 ->label('Aviso depois do link curto')
@@ -173,6 +158,37 @@ class YoutubeAutomationForm
                         ->live(onBlur: true),
                 ]),
         ];
+    }
+
+    /**
+     * Video picker shared by the form and the "Duplicar" action of the list.
+     */
+    public static function videoSelect(): Select
+    {
+        return Select::make('video_id')
+            ->label('Vídeo ou Short')
+            ->options(fn (?YoutubeAutomation $record) => self::videoOptions($record))
+            ->allowHtml()
+            ->searchable()
+            ->native(false)
+            ->required();
+    }
+
+    /**
+     * Short link field shared by the form and the "Duplicar" action of the list.
+     */
+    public static function linkSlugInput(): TextInput
+    {
+        return TextInput::make('link_slug')
+            ->label('Link curto (para Shorts)')
+            ->prefix(fn () => preg_replace('#^https?://(www\.)?#', '', rtrim(url('/y'), '/')).'/')
+            ->maxLength(YoutubeAutomation::LINK_SLUG_MAX_LENGTH)
+            ->regex('/^[A-Za-z0-9-]+$/')
+            ->validationMessages(['regex' => 'Use só letras, números e hífen.'])
+            ->unique(ignoreRecord: true)
+            // "Sapata Ebook" becomes "sapata-ebook" as soon as the field loses focus.
+            ->afterStateUpdated(fn (?string $state, Set $set) => $set('link_slug', YoutubeAutomation::normalizeSlug($state)))
+            ->live(onBlur: true);
     }
 
     /**

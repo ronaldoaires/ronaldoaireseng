@@ -34,6 +34,8 @@ class YoutubeAutomation extends Model
     /** Text placed after the short link when the automation does not set one. */
     public const DEFAULT_LINK_HINT = '(copie e cole no navegador ou veja no meu perfil)';
 
+    public const LINK_SLUG_MAX_LENGTH = 40;
+
     protected $fillable = [
         'name',
         'is_active',
@@ -230,6 +232,27 @@ class YoutubeAutomation extends Model
         $slug = Str::slug((string) $slug);
 
         return $slug !== '' ? $slug : null;
+    }
+
+    /**
+     * Next free short link for a copy of this rule ("sapata" → "sapata-2"),
+     * since each short link belongs to a single automation.
+     */
+    public function nextLinkSlug(): ?string
+    {
+        if (! $this->hasShortLink()) {
+            return null;
+        }
+
+        $base = preg_replace('/-\d+$/', '', $this->link_slug);
+        $number = 2;
+
+        do {
+            $suffix = '-'.$number++;
+            $slug = substr($base, 0, self::LINK_SLUG_MAX_LENGTH - strlen($suffix)).$suffix;
+        } while (self::query()->where('link_slug', $slug)->exists());
+
+        return $slug;
     }
 
     public function scopeActive(Builder $query): Builder

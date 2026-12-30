@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\InstagramAutomations\Tables;
 
+use App\Filament\Resources\InstagramAutomations\Schemas\InstagramAutomationForm;
 use App\Models\InstagramAutomation;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ReplicateAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
 use Filament\Tables\Columns\ImageColumn;
@@ -76,6 +79,39 @@ class InstagramAutomationsTable
                     ->iconButton()
                     ->size(Size::Large)
                     ->tooltip(fn (InstagramAutomation $record) => 'Editar '.$record->name),
+
+                // Copies everything but the post, which is the only thing left to choose.
+                ReplicateAction::make()
+                    ->label('Duplicar')
+                    ->iconButton()
+                    ->size(Size::Large)
+                    ->tooltip(fn (InstagramAutomation $record) => 'Duplicar '.$record->name)
+                    ->authorize('create')
+                    ->modalHeading(fn (InstagramAutomation $record) => 'Duplicar '.$record->name)
+                    ->modalDescription('Escolha o novo post. Palavras-chave, mensagem, link e respostas são copiados, e a automação já começa ativa.')
+                    ->modalSubmitActionLabel('Duplicar')
+                    // The counter column is loaded with the record but is not a table column.
+                    ->excludeAttributes(['media_id', 'media_caption', 'media_thumbnail_url', 'media_permalink', 'click_count', 'sent_runs_count'])
+                    ->mutateRecordDataUsing(fn (array $data, InstagramAutomation $record) => [
+                        ...$data,
+                        'name' => Str::limit('Cópia de '.$record->name, 120, ''),
+                    ])
+                    ->schema([
+                        InstagramAutomationForm::mediaSelect()
+                            ->label('Novo post ou reels')
+                            ->required()
+                            ->helperText('Acabou de postar e não aparece? Use "Atualizar publicações" no topo da lista.'),
+
+                        TextInput::make('name')
+                            ->label('Nome')
+                            ->required()
+                            ->maxLength(120),
+                    ])
+                    ->beforeReplicaSaved(fn (InstagramAutomation $replica) => $replica->fill([
+                        ...InstagramAutomationForm::withMediaSnapshot($replica->attributesToArray()),
+                        'is_active' => true,
+                    ]))
+                    ->successNotificationTitle(fn (InstagramAutomation $replica) => 'Automação '.$replica->name.' criada e ativa'),
 
                 DeleteAction::make()
                     ->iconButton()

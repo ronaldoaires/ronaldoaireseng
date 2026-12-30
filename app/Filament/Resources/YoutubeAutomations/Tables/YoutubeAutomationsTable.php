@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\YoutubeAutomations\Tables;
 
+use App\Filament\Resources\YoutubeAutomations\Schemas\YoutubeAutomationForm;
 use App\Models\YoutubeAutomation;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ReplicateAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
 use Filament\Tables\Columns\ImageColumn;
@@ -74,6 +77,43 @@ class YoutubeAutomationsTable
                     ->iconButton()
                     ->size(Size::Large)
                     ->tooltip(fn (YoutubeAutomation $record) => 'Editar '.$record->name),
+
+                // Copies everything but the video, which is the only thing left to choose.
+                ReplicateAction::make()
+                    ->label('Duplicar')
+                    ->iconButton()
+                    ->size(Size::Large)
+                    ->tooltip(fn (YoutubeAutomation $record) => 'Duplicar '.$record->name)
+                    ->authorize('create')
+                    ->modalHeading(fn (YoutubeAutomation $record) => 'Duplicar '.$record->name)
+                    ->modalDescription('Escolha o novo vídeo. Palavras-chave, link e respostas são copiados, e a automação já começa ativa.')
+                    ->modalSubmitActionLabel('Duplicar')
+                    // The counter column is loaded with the record but is not a table column.
+                    ->excludeAttributes(['video_id', 'video_title', 'video_thumbnail_url', 'link_slug', 'replies_since', 'click_count', 'sent_runs_count'])
+                    ->mutateRecordDataUsing(fn (array $data, YoutubeAutomation $record) => [
+                        ...$data,
+                        'name' => Str::limit('Cópia de '.$record->name, 120, ''),
+                        'link_slug' => $record->nextLinkSlug(),
+                    ])
+                    ->schema(fn (YoutubeAutomation $record) => [
+                        YoutubeAutomationForm::videoSelect()
+                            ->label('Novo vídeo ou Short')
+                            ->helperText('Acabou de postar e não aparece? Use "Atualizar vídeos" no menu YouTube, no topo da lista.'),
+
+                        TextInput::make('name')
+                            ->label('Nome')
+                            ->required()
+                            ->maxLength(120),
+
+                        YoutubeAutomationForm::linkSlugInput()
+                            ->helperText('Cada automação precisa do seu. Já sugerimos um livre.')
+                            ->visible($record->hasShortLink()),
+                    ])
+                    ->beforeReplicaSaved(fn (YoutubeAutomation $replica) => $replica->fill([
+                        ...YoutubeAutomationForm::withVideoSnapshot($replica->attributesToArray()),
+                        'is_active' => true,
+                    ]))
+                    ->successNotificationTitle(fn (YoutubeAutomation $replica) => 'Automação '.$replica->name.' criada e ativa'),
 
                 DeleteAction::make()
                     ->iconButton()

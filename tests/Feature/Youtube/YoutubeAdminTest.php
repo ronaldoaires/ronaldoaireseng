@@ -2,10 +2,12 @@
 
 use App\Enums\YoutubeMatchType;
 use App\Filament\Resources\YoutubeAutomations\Pages\CreateYoutubeAutomation;
+use App\Filament\Resources\YoutubeAutomations\Pages\ListYoutubeAutomations;
 use App\Filament\Resources\YoutubeAutomations\Schemas\YoutubeAutomationForm;
 use App\Models\User;
 use App\Models\YoutubeAutomation;
 use App\Models\YoutubeAutomationRun;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -73,4 +75,51 @@ it('starts with the ten suggested replies and saves a snapshot of the video', fu
         ->video_title->toBe('Sapata sem concreto magro')
         ->video_thumbnail_url->toBe('https://i.ytimg.com/vi/video000001/mqdefault.jpg')
         ->replies_since->not->toBeNull();
+});
+
+it('duplicates an automation onto another video with its own short link', function () {
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_SUPERADMIN]));
+    $original = YoutubeAutomation::factory()->inactive()->create(['link_slug' => 'sapata', 'link_hint' => '(copie e cole)']);
+    $original->forceFill(['click_count' => 7, 'replies_since' => now()->subMonth()])->save();
+    YoutubeAutomation::factory()->create(['link_slug' => 'sapata-2']);
+    $this->freezeSecond();
+
+    Livewire::test(ListYoutubeAutomations::class)
+        ->callAction(TestAction::make('replicate')->table($original), ['video_id' => 'video000001'])
+        ->assertHasNoFormErrors();
+
+    expect(YoutubeAutomation::where('video_id', 'video000001')->sole())
+        ->name->toBe('Cópia de '.$original->name)
+        ->is_active->toBeTrue()
+        ->video_title->toBe('Sapata sem concreto magro')
+        ->keywords->toBe($original->keywords)
+        ->match_type->toBe($original->match_type)
+        ->replies->toBe($original->replies)
+        ->link_url->toBe($original->link_url)
+        ->link_slug->toBe('sapata-3')
+        ->link_hint->toBe('(copie e cole)')
+        ->click_count->toBe(0)
+        ->replies_since->toEqual(now());
+});
+
+it('duplicates an automation that has no short link', function () {
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_SUPERADMIN]));
+    $original = YoutubeAutomation::factory()->create();
+
+    Livewire::test(ListYoutubeAutomations::class)
+        ->callAction(TestAction::make('replicate')->table($original), ['video_id' => 'video000001'])
+        ->assertHasNoFormErrors();
+
+    expect(YoutubeAutomation::where('video_id', 'video000001')->sole()->link_slug)->toBeNull();
+});
+
+it('refuses the short link of the original when duplicating', function () {
+    $this->actingAs(User::factory()->create(['role' => User::ROLE_SUPERADMIN]));
+    $original = YoutubeAutomation::factory()->create(['link_slug' => 'sapata']);
+
+    Livewire::test(ListYoutubeAutomations::class)
+        ->callAction(TestAction::make('replicate')->table($original), ['video_id' => 'video000001', 'link_slug' => 'sapata'])
+        ->assertHasFormErrors(['link_slug' => 'unique']);
+
+    expect(YoutubeAutomation::count())->toBe(1);
 });

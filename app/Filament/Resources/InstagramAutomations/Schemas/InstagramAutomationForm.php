@@ -90,13 +90,8 @@ class InstagramAutomationForm
 
             Section::make('Publicação acompanhada')
                 ->components([
-                    Select::make('media_id')
-                        ->label('Post ou reels')
+                    self::mediaSelect()
                         ->placeholder('Qualquer publicação')
-                        ->options(fn (?InstagramAutomation $record) => self::mediaOptions($record))
-                        ->allowHtml()
-                        ->searchable()
-                        ->native(false)
                         ->helperText(fn () => app(InstagramService::class)->isConfigured()
                             ? 'Mostra suas 50 publicações mais recentes. Em branco, vale para todas as publicações.'
                             : 'Preencha as chaves do Instagram no .env para listar suas publicações.'),
@@ -178,6 +173,19 @@ class InstagramAutomationForm
                         ->live(onBlur: true),
                 ]),
         ];
+    }
+
+    /**
+     * Post picker shared by the form and the "Duplicar" action of the list.
+     */
+    public static function mediaSelect(): Select
+    {
+        return Select::make('media_id')
+            ->label('Post ou reels')
+            ->options(fn (?InstagramAutomation $record) => self::mediaOptions($record))
+            ->allowHtml()
+            ->searchable()
+            ->native(false);
     }
 
     /**
